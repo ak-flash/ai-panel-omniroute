@@ -82,31 +82,20 @@ const _DIALOG_HTML = `<dialog id="dlg" aria-labelledby="dlg-title">
     </div>
     <div class="dlg-panel" id="dlg-panel-provider" role="tabpanel" aria-labelledby="dlg-tab-provider" tabindex="0">
     <div class="dlg-card">
-      <div class="dlg-card-head">
+      <div class="dlg-card-head dlg-omni-head">
         <span class="dlg-card-icon" aria-hidden="true">${icon('plug')}</span>
         <div>
           <h3 class="dlg-card-title">Провайдер</h3>
           <p class="dlg-card-sub">Хранятся на сервере в зашифрованном виде (SQLite + AES-256-GCM)</p>
         </div>
-      </div>
-      <div class="dlg-card-head dlg-provider-toolbar">
-        <div>
-          <h4 class="dlg-card-title">Настроенные провайдеры</h4>
-          <p class="dlg-card-sub">Секреты хранятся на сервере и не отображаются повторно</p>
-        </div>
-        <button type="button" id="dlg-provider-add" class="btn btn-primary">+ Добавить</button>
+        <button type="button" id="dlg-provider-add" class="btn btn-primary dlg-card-action">+ Добавить</button>
       </div>
       <div class="table-wrap dlg-provider-table-wrap">
         <table class="dlg-provider-table">
-          <thead><tr><th>Провайдер</th><th>Действие</th></tr></thead>
           <tbody id="dlg-providers-list"><tr><td colspan="2" class="hint">Загрузка…</td></tr></tbody>
         </table>
       </div>
       <div id="dlg-provider-form" hidden>
-        <div id="dlg-account-fields" hidden>
-          <label for="dlg-account-name">Имя для сопоставления</label>
-          <input type="text" id="dlg-account-name" placeholder="например, work" autocomplete="off" pattern="[a-z0-9_-]{1,32}">
-        </div>
         <div id="dlg-provider-add-fields" hidden>
           <label for="dlg-provider">Провайдер</label>
           <select id="dlg-provider" class="select">
@@ -211,27 +200,22 @@ const _DIALOG_HTML = `<dialog id="dlg" aria-labelledby="dlg-title">
           <p class="hint" id="dlg-ag-exp" hidden></p>
         </div>
       </div>
-    <div id="dlg-result-provider" class="dlg-result" role="status" hidden></div>
-    <div class="dlg-panel-actions">
-      <button type="button" id="dlg-save-provider" class="btn btn-primary">Проверить и сохранить</button>
-      <button type="button" id="dlg-remove" class="btn btn-danger" hidden>Удалить ключ</button>
-    </div>
     </div>
     </div>
     <div class="dlg-panel" id="dlg-panel-omni" role="tabpanel" aria-labelledby="dlg-tab-omni" tabindex="0" hidden>
     <div class="dlg-card">
-      <div class="dlg-card-head">
+      <div class="dlg-card-head dlg-omni-head">
         <span class="dlg-card-icon" aria-hidden="true">${icon('arrows-right-left')}</span>
         <div>
           <h3 class="dlg-card-title">OmniRoute (Combo)</h3>
           <p class="dlg-card-sub">Адрес и ключ Combo-панели</p>
         </div>
+        <button type="button" id="dlg-open-aliases" class="btn btn-ghost dlg-card-action">Настроить имена</button>
       </div>
       <label for="dlg-omni-urls">URL (по одному на строку — панель выберет доступный)</label>
       <textarea id="dlg-omni-urls" rows="3" placeholder="http://192.168.1.30:20128&#10;https://omni.example.com" autocomplete="off" spellcheck="false"></textarea>
       <label for="dlg-omni-key">API Key</label>
       <input type="password" id="dlg-omni-key" placeholder="sk-…" autocomplete="off">
-      <button type="button" id="dlg-open-aliases" class="btn btn-ghost">Настроить имена</button>
     </div>
     <div id="dlg-result-omni" class="dlg-result" role="status" hidden></div>
     <div class="dlg-panel-actions">

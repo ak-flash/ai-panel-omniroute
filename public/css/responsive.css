@@ -70,12 +70,6 @@
     padding: 10px 12px;
   }
 
-  .dlg-provider-add-row {
-    align-items: stretch;
-    flex-direction: column;
-    gap: 6px;
-  }
-
   .dlg-card .input-group input,
   .dlg-card input[type='text'],
   .dlg-card input[type='password'],

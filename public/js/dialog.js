@@ -50,10 +50,9 @@ import { showToast } from './toast.js';
 
 let $dlg,
   $dlgKey,
-  $dlgAccountName,
-  $dlgAccountFields,
   $dlgProviderAddFields,
   providerAccountMode = false,
+  providerEditorAccountName = null,
   $dlgProviderFields = null,
   $dlgArKey,
   $dlgOrKey,
@@ -74,8 +73,8 @@ const DLG_TABS = [
   {
     tab: 'dlg-tab-provider',
     panel: 'dlg-panel-provider',
-    result: 'dlg-result-provider',
-    save: 'dlg-save-provider',
+    result: null,
+    save: null,
   },
   {
     tab: 'dlg-tab-omni',
@@ -162,12 +161,12 @@ function renderDlgProviderFields() {
   // У Antigravity в диалоге нет ключа: токен задаётся входом через Google,
   // поэтому «Проверить и сохранить» и «Удалить ключ» здесь не показываем
   const noKeyFields = v === 'antigravity';
-  const $save = $id('dlg-save-provider');
+  const $save = $id('dlg-provider-editor-save');
   const $remove = $id('dlg-remove');
-  // Форма добавления живёт в отдельном окне: в панели настроек остаётся
-  // только таблица сохранённых подключений.
+  // Форма подключения живёт только в отдельном окне: в панели настроек
+  // остаётся таблица сохранённых провайдеров.
   if ($dlgProviderFields) $dlgProviderFields.hidden = !providerAccountMode;
-  if ($save) $save.hidden = !providerAccountMode || noKeyFields;
+  if ($save) $save.hidden = noKeyFields;
   if ($remove) $remove.hidden = true;
 }
 
@@ -233,7 +232,7 @@ function renderProviderAccounts(accounts = []) {
   if (!accounts.length) {
     const row = document.createElement('tr');
     const cell = document.createElement('td');
-    cell.colSpan = 3;
+    cell.colSpan = 2;
     cell.className = 'hint';
     cell.textContent = 'Пока нет настроенных провайдеров';
     row.appendChild(cell);
@@ -275,6 +274,7 @@ function ensureProviderEditorDialog() {
   const title = document.createElement('h3');
   title.id = 'dlg-provider-editor-title';
   title.textContent = 'Добавить провайдера';
+  title.className = 'dlg-provider-editor-title';
   const close = document.createElement('button');
   close.type = 'button';
   close.className = 'dlg-close';
@@ -283,28 +283,70 @@ function ensureProviderEditorDialog() {
   header.append(title, close);
   editor.appendChild(header);
   const form = $id('dlg-provider-form');
-  const result = $id('dlg-result-provider');
-  const actions = $id('dlg-panel-provider')?.querySelector('.dlg-panel-actions');
-  if (form) editor.appendChild(form);
-  if (result) editor.appendChild(result);
-  if (actions) editor.appendChild(actions);
+  if (form) {
+    editor.appendChild(form);
+    form.hidden = false;
+  }
+  // Статус и кнопки — свои: элементы панели настроек остаются на месте
+  const result = document.createElement('div');
+  result.id = 'dlg-provider-editor-result';
+  result.className = 'dlg-result';
+  result.setAttribute('role', 'status');
+  result.hidden = true;
+  const actions = document.createElement('div');
+  actions.className = 'dlg-panel-actions';
+  const save = document.createElement('button');
+  save.type = 'button';
+  save.id = 'dlg-provider-editor-save';
+  save.className = 'btn btn-primary';
+  save.textContent = 'Проверить и сохранить';
+  save.addEventListener('click', () => {
+    saveProviderSettings();
+  });
+  actions.appendChild(save);
+  editor.append(result, actions);
   document.body.appendChild(editor);
   return editor;
 }
 
+// Сброс полей редактора: секреты не должны переноситься между открытиями
+function resetProviderEditorFields() {
+  for (const input of [
+    $dlgKey,
+    $dlgArKey,
+    $dlgOrKey,
+    $dlgSeloraKey,
+    $dlgExperientialKey,
+    $dlgTokenHarborKey,
+    $id('dlg-ag-paste'),
+  ]) {
+    if (input) input.value = '';
+  }
+  const result = $id('dlg-provider-editor-result');
+  if (result) {
+    result.hidden = true;
+    result.textContent = '';
+    result.className = 'dlg-result';
+  }
+}
+
+// Открывает редактор подключения. accountName == null — добавление,
+// иначе редактирование подписи аккаунта (имя в интерфейсе не показываем).
 function openProviderEditor(accountName, providerId) {
   providerAccountMode = true;
   const editor = ensureProviderEditorDialog();
-  if (editor && !editor.open) editor.showModal();
-  if ($dlgProviderFields) $dlgProviderFields.hidden = false;
-  if ($dlgAccountName) $dlgAccountName.value = accountName;
+  resetProviderEditorFields();
+  providerEditorAccountName = accountName || null;
+  editor?.classList.toggle('is-editing', Boolean(accountName));
+  const title = $id('dlg-provider-editor-title');
+  if (title) title.textContent = accountName ? 'Редактировать провайдера' : 'Добавить провайдера';
   const select = $id('dlg-provider');
-  if (select) select.value = providerId;
-  if ($dlgAccountFields) $dlgAccountFields.hidden = false;
+  if (select) select.value = providerId || 'xkiro';
   if ($dlgProviderAddFields) $dlgProviderAddFields.hidden = false;
-  const save = $id('dlg-save-provider');
-  save?.removeAttribute('hidden');
   renderDlgProviderFields();
+  if (editor && !editor.open) editor.showModal();
+  const focusTarget = $id('dlg-provider');
+  if (focusTarget) focusTarget.focus();
 }
 
 async function loadProviderAccounts() {
@@ -320,7 +362,6 @@ async function loadProviderAccounts() {
 function openDialog() {
   providerAccountMode = false;
   if ($dlgProviderAddFields) $dlgProviderAddFields.hidden = true;
-  if ($dlgAccountFields) $dlgAccountFields.hidden = true;
   $dlgKey.value = '';
   if ($dlgArKey) $dlgArKey.value = '';
   if ($dlgOrKey) $dlgOrKey.value = '';
@@ -358,8 +399,7 @@ function openDialog() {
     } catch {
       /* нет хранилища */
     }
-    if ($dlgAccountFields) $dlgAccountFields.hidden = false;
-  // Список провайдеров — с сервера (/api/config): хардкод здесь
+    // Список провайдеров — с сервера (/api/config): хардкод здесь
     // расходился с реестром, и новый провайдер не восстанавливался
     // при открытии диалога.
     const known = (session.providers.length ? session.providers : []).map(p => p.id);
@@ -465,15 +505,13 @@ async function agPaste() {
 
 async function saveProviderSettings() {
   const $dlgProviderSel = $id('dlg-provider');
-  const accountName = $dlgAccountName ? $dlgAccountName.value.trim().toLowerCase() : '';
   const providerId = $dlgProviderSel ? $dlgProviderSel.value : 'xkiro';
-  const $accountResult = $id('dlg-result-provider');
-  const saveButton = $id('dlg-save-provider');
-  if (!providerAccountMode && !accountName) return saveLegacyProviderSettings();
-  if (!accountName || !/^[a-z0-9_-]{1,32}$/.test(accountName)) {
-    showResult($accountResult, true, 'Укажите имя: 1–32 символа из a-z, 0-9, _ или -');
-    return;
-  }
+  if (!providerAccountMode) return saveLegacyProviderSettings();
+  // Имя аккаунта скрыто в UI: новые подключения объединяются в первый
+  // существующий аккаунт, а при первом добавлении создаётся default.
+  const requestedAccountName = providerEditorAccountName;
+  const $accountResult = $id('dlg-provider-editor-result');
+  const saveButton = $id('dlg-provider-editor-save');
   if (providerId === 'antigravity') {
     showResult($accountResult, true, 'Antigravity настраивается через вход Google и пока не добавляется в аккаунты');
     return;
@@ -509,9 +547,13 @@ async function saveProviderSettings() {
     });
     if (!checkPassed) return;
   }
-  if (saveButton) saveButton.disabled = true;
+  if (saveButton) {
+    saveButton.disabled = true;
+    saveButton.dataset.busy = '1';
+  }
   try {
     const accountResult = (await listProviderAccounts()).accounts || [];
+    const accountName = requestedAccountName || accountResult[0]?.name || 'default';
     const existingAccount = accountResult.some(account => account.name.toLowerCase() === accountName.toLowerCase());
     if (existingAccount) {
       await updateProviderAccount(accountName, { [providerId]: storedCredentials });
@@ -519,9 +561,7 @@ async function saveProviderSettings() {
       await createProviderAccount(accountName, { [providerId]: storedCredentials });
     }
     showToast('Сохранено');
-    if ($dlgAccountName) $dlgAccountName.value = '';
-    if ($dlgAccountFields) $dlgAccountFields.hidden = true;
-    for (const input of [$dlgKey, $dlgArKey, $dlgOrKey, $dlgSeloraKey, $dlgExperientialKey, $dlgTokenHarborKey]) if (input) input.value = '';
+    resetProviderEditorFields();
     try {
       renderProviderAccounts((await listProviderAccounts()).accounts || []);
     } catch {
@@ -534,9 +574,11 @@ async function saveProviderSettings() {
     showResult(previousLine, true, 'Сохранить не удалось: ' + (err.message || err));
     showToast('Не удалось сохранить провайдера', { type: 'error' });
   } finally {
-    if (saveButton) saveButton.disabled = false;
+    if (saveButton) {
+      saveButton.disabled = false;
+      delete saveButton.dataset.busy;
+    }
   }
-  return;
 }
 
 async function saveLegacyProviderSettings() {
@@ -622,9 +664,6 @@ async function saveLegacyProviderSettings() {
   if ($dlgSeloraKey) $dlgSeloraKey.value = '';
   if ($dlgExperientialKey) $dlgExperientialKey.value = '';
   if ($dlgTokenHarborKey) $dlgTokenHarborKey.value = '';
-  if ($dlgAccountName) $dlgAccountName.value = '';
-  if ($dlgAccountFields) $dlgAccountFields.hidden = false;
-  providerAccountMode = true;
   // Перечитываем /api/config: флаги has*Key у провайдеров обновились,
   // иначе страница до перезагрузки считала, что ключа нет (P3-7)
   await refreshProviderFlags();
@@ -817,8 +856,6 @@ async function removeDialogKey() {
 export function initSettingsDialog() {
   $dlg = $id('dlg');
   $dlgKey = $id('dlg-key');
-  $dlgAccountName = $id('dlg-account-name');
-  $dlgAccountFields = $id('dlg-account-fields');
   $dlgProviderAddFields = $id('dlg-provider-add-fields');
   $dlgProviderFields = $id('dlg-provider-form');
   $dlgArKey = $id('dlg-agentrouter-key');
@@ -861,24 +898,10 @@ export function initSettingsDialog() {
     const $sel = $id('dlg-provider');
     if (!$sel) return;
     vaultSet('dlgProvider', $sel.value);
-    if (providerAccountMode) {
-      if ($dlgAccountFields) $dlgAccountFields.hidden = false;
-      if ($dlgProviderAddFields) $dlgProviderAddFields.hidden = false;
-      if ($id('dlg-save-provider')) $id('dlg-save-provider').hidden = false;
-    }
+    if (providerAccountMode && $dlgProviderAddFields) $dlgProviderAddFields.hidden = false;
     renderDlgProviderFields();
   });
-  on($id('dlg-provider-add'), 'click', () => {
-    providerAccountMode = true;
-    const editor = ensureProviderEditorDialog();
-    if (editor && !editor.open) editor.showModal();
-    if ($dlgProviderFields) $dlgProviderFields.hidden = false;
-    if ($dlgAccountFields) $dlgAccountFields.hidden = false;
-    if ($dlgProviderAddFields) $dlgProviderAddFields.hidden = false;
-    $id('dlg-save-provider')?.removeAttribute('hidden');
-    renderDlgProviderFields();
-    $dlgAccountName?.focus();
-  });
+  on($id('dlg-provider-add'), 'click', () => openProviderEditor(null, null));
 
   on($dlgToggle, 'click', () => {
     $dlgKey.type = $dlgKey.type === 'password' ? 'text' : 'password';
@@ -935,6 +958,8 @@ export function initSettingsDialog() {
     const panel = t.closest('.dlg-panel');
     if (!panel) return;
     const rec = DLG_TABS.find(x => x.panel === panel.id);
+    // Формы, живущие в модалках (провайдер, имена), сохраняются своей кнопкой
+    if (panel.id === 'dlg-panel-provider' || panel.id === 'dlg-panel-aliases') return;
     const $btn = rec ? $id(rec.save) : null;
     if ($btn && !$btn.hidden) {
       e.preventDefault();
@@ -942,9 +967,9 @@ export function initSettingsDialog() {
     }
   });
 
-  // Кнопка сохранения своего раздела
+  // Кнопка сохранения своего раздела (редактор провайдера — своя кнопка,
+  // её обработчик вешается при создании окна)
   const SAVE_HANDLERS = {
-    'dlg-save-provider': saveProviderSettings,
     'dlg-save-omni': saveOmniSettings,
     'dlg-save-notifications': saveNotificationSettings,
     'dlg-save-aliases': saveAliasSettings,
