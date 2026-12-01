@@ -1,10 +1,11 @@
 /* ============================================================
    AI Panel — рейтинг моделей для кодинга (только онлайн).
 
-   Источник: Artificial Analysis Coding Index via OpenRouter
+   Источник: Artificial Analysis Engineering Index via OpenRouter
    Benchmarks API (GET /api/v1/benchmarks?source=artificial-analysis
-   &task_type=coding). Эвристика удалена — показываются только
-   модели, покрытые бенчмарком; остальные — «нет данных».
+   &task_type=engineering; при пустом ответе — Intelligence Index).
+   Эвристика удалена — показываются только модели, покрытые
+   бенчмарком; остальные — «нет данных».
    ============================================================ */
 
 import { normModelName } from './model-match.js';

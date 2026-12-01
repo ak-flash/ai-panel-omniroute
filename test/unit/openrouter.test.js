@@ -440,12 +440,12 @@ const BENCH_BODY = {
     {
       model_permaslug: 'openai/gpt-6-astra',
       display_name: 'OpenAI: GPT-6 Astra',
-      coding_index: 91.2,
+      engineering_index: 91.2,
     },
     {
       model_permaslug: 'anthropic/claude-sonnet-4-5',
       display_name: 'Claude Sonnet 4.5',
-      coding_index: 55.0,
+      engineering_index: 55.0,
     },
     { model_permaslug: 'no-score', display_name: 'No Score' },
   ],
@@ -501,7 +501,7 @@ test('refresh берёт ключ OpenRouter из хранилища и сохр
     // ключи в рейтинге нормализованы (без дефисов/регистра)
     assert.equal(data.ratings[normModelName('openai/gpt-6-astra')].score, 91);
     assert.equal(data.ratings[normModelName('anthropic/claude-sonnet-4-5')].score, 55);
-    // модель без coding_index в рейтинг не попадает
+    // модель без engineering_index в рейтинг не попадает
     assert.ok(!data.ratings[normModelName('no-score')]);
 
     // GET /api/coding-ratings отдаёт обновлённый кэш

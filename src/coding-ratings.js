@@ -4,13 +4,20 @@
    AI Panel — онлайн-рейтинг моделей для кодинга (только онлайн).
 
    Кэширует оценки из внешних бенчмарков (Artificial Analysis
-   Coding Index via OpenRouter Benchmarks API) и отдаёт их
+   capability indexes via OpenRouter Benchmarks API) и отдаёт их
    фронту. Эвристика удалена — если модель не покрыта
    бенчмарком, рейтинг отсутствует (score:null).
 
    Источник:
      GET https://openrouter.ai/api/v1/benchmarks
-       ?source=artificial-analysis&task_type=coding
+       ?source=artificial-analysis&task_type=engineering
+
+   Artificial Analysis вывел из эксплуатации Coding Index и
+   Agentic Index (OpenRouter возвращает по ним пустой data),
+   поэтому берём Engineering Index — ближайший поддерживаемый
+   индекс для кодинга/инженерии. Если он вдруг опустеет,
+   откатываемся на Intelligence Index (в нём кодинг весит 25%).
+
    Ключ берётся у провайдера OpenRouter (Настройки → Провайдер →
    OpenRouter): маршрут /api/coding-ratings/refresh достаёт его из
    серверного хранилища или принимает от клиента. Без ключа —
@@ -28,6 +35,25 @@ const path = require('path');
 
 const DEFAULT_TTL_MS = 24 * 60 * 60 * 1000; // 24ч
 
+/**
+ * Поддерживаемые Artificial Analysis индексы в порядке приоритета.
+ * `coding`/`agentic` больше не используем: AA их вывел из
+ * эксплуатации, OpenRouter отдаёт по ним пустой список.
+ * @type {ReadonlyArray<{taskType: string, field: string, label: string}>}
+ */
+const BENCHMARK_INDEXES = [
+  { taskType: 'engineering', field: 'engineering_index', label: 'Engineering Index' },
+  { taskType: 'intelligence', field: 'intelligence_index', label: 'Intelligence Index' },
+];
+
+/** @param {string} taskType */
+function benchmarkUrl(taskType) {
+  return (
+    'https://openrouter.ai/api/v1/benchmarks?source=artificial-analysis' +
+    `&task_type=${encodeURIComponent(taskType)}&max_results=100`
+  );
+}
+
 /** @param {unknown} s */
 function normModelName(s) {
   return String(s || '')
@@ -43,11 +69,9 @@ function tierFromScore(score) {
   return 'low';
 }
 
-/** @param {string} apiKey @param {{fetch?: typeof fetch}} [options] */
-async function fetchFromOpenRouter(apiKey, { fetch: fetchImpl = fetch } = {}) {
-  const url =
-    'https://openrouter.ai/api/v1/benchmarks?source=artificial-analysis&task_type=coding&max_results=100';
-  const res = await fetchImpl(url, {
+/** @param {string} apiKey @param {string} taskType @param {typeof fetch} fetchImpl */
+async function fetchBenchmarks(apiKey, taskType, fetchImpl) {
+  const res = await fetchImpl(benchmarkUrl(taskType), {
     headers: { Authorization: `Bearer ${apiKey}` },
     signal: AbortSignal.timeout(15000),
   });
@@ -59,23 +83,24 @@ async function fetchFromOpenRouter(apiKey, { fetch: fetchImpl = fetch } = {}) {
     err.status = res.status;
     throw err;
   }
-  const json = /** @type {any} */ (await res.json());
-  const items = Array.isArray(json.data) ? json.data : [];
-  if (!items.length) throw new Error('Пустой ответ benchmarks API');
+  return /** @type {any} */ (await res.json());
+}
 
+/**
+ * @param {any[]} items
+ * @param {{field: string, label: string}} index
+ * @param {string} citation
+ * @param {string} sourceUrl
+ */
+function buildRatings(items, index, citation, sourceUrl) {
   /** @type {Record<string, any>} */
   const ratings = {};
-  const asOf = json.meta && json.meta.as_of ? json.meta.as_of : new Date().toISOString();
-  const citation =
-    json.meta && json.meta.citation ? json.meta.citation : 'Artificial Analysis via OpenRouter';
-  const sourceUrl =
-    json.meta && json.meta.source_url ? json.meta.source_url : 'https://artificialanalysis.ai';
   for (const item of items) {
-    const idx = item.coding_index;
-    if (idx == null || typeof idx !== 'number') continue;
+    const idx = item[index.field];
+    if (idx == null || typeof idx !== 'number' || !Number.isFinite(idx)) continue;
     const score = Math.round(idx);
     const tier = tierFromScore(score);
-    const reasons = [`Artificial Analysis Coding Index: ${score}/100`];
+    const reasons = [`Artificial Analysis ${index.label}: ${score}/100`];
     if (item.display_name) reasons.push(item.display_name);
     const base = {
       score,
@@ -100,14 +125,36 @@ async function fetchFromOpenRouter(apiKey, { fetch: fetchImpl = fetch } = {}) {
       if (!ratings[k]) ratings[k] = { ...base };
     }
   }
-  return {
-    updatedAt: asOf,
-    source: 'artificial-analysis via openrouter',
-    sourceUrl,
-    citation,
-    ratings,
-    meta: json.meta || null,
-  };
+  return ratings;
+}
+
+/** @param {string} apiKey @param {{fetch?: typeof fetch}} [options] */
+async function fetchFromOpenRouter(apiKey, { fetch: fetchImpl = fetch } = {}) {
+  for (const index of BENCHMARK_INDEXES) {
+    const json = await fetchBenchmarks(apiKey, index.taskType, fetchImpl);
+    const items = Array.isArray(json.data) ? json.data : [];
+    const asOf = json.meta && json.meta.as_of ? json.meta.as_of : new Date().toISOString();
+    const citation =
+      json.meta && json.meta.citation ? json.meta.citation : 'Artificial Analysis via OpenRouter';
+    const sourceUrl =
+      json.meta && json.meta.source_url ? json.meta.source_url : 'https://artificialanalysis.ai';
+    const ratings = buildRatings(items, index, citation, sourceUrl);
+    if (!Object.keys(ratings).length) continue;
+    return {
+      updatedAt: asOf,
+      source: 'artificial-analysis via openrouter',
+      sourceUrl,
+      citation,
+      ratings,
+      meta: json.meta || null,
+      taskType: index.taskType,
+      indexLabel: index.label,
+    };
+  }
+  throw new Error(
+    'Пустой ответ benchmarks API: Artificial Analysis не вернул ни одной модели ' +
+      'с Engineering Index или Intelligence Index'
+  );
 }
 
 /**
@@ -172,7 +219,7 @@ function createCodingRatings({ cachePath, logger = console, fetch: fetchImpl } =
       source: 'none',
       sourceUrl: null,
       citation:
-        'Нет онлайн-данных. Введите ключ OpenRouter в Настройках → Провайдер → OpenRouter и нажмите «Обновить рейтинг» для загрузки Artificial Analysis Coding Index.',
+        'Нет онлайн-данных. Введите ключ OpenRouter в Настройках → Провайдер → OpenRouter и нажмите «Обновить рейтинг» для загрузки Artificial Analysis Engineering Index.',
       ratings: {},
     };
     memoryCache = empty;

@@ -5,7 +5,7 @@
 //
 // Один API-ключ OpenRouter обслуживает и каталог моделей, и
 // внешний рейтинг для страницы «Модели» (Artificial Analysis
-// Coding Index via OpenRouter Benchmarks API): маршрут
+// Engineering Index via OpenRouter Benchmarks API): маршрут
 // /api/coding-ratings/refresh берёт ключ этого провайдера из
 // серверного хранилища.
 //

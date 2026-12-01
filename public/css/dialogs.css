@@ -16,13 +16,16 @@ dialog {
   padding: 0;
   max-width: 560px;
   max-height: 90vh;
-  display: flex;
-  flex-direction: column;
   overflow: hidden;
   box-shadow: 0 24px 80px oklch(0% 0 0 / 0.35);
 }
 
+/* display у <dialog> задаём только в открытом состоянии: иначе авторский
+   стиль перебивает UA-правило dialog:not([open]) { display: none } и
+   закрытое окно остаётся на экране */
 .dlg-provider-editor[open] {
+  display: flex;
+  flex-direction: column;
   animation: dlg-editor-in 0.16s ease-out;
 }
 
@@ -77,10 +80,11 @@ dialog {
 
 .dlg-provider-editor label {
   display: block;
+  margin: 0;
   font-size: var(--fs-sm);
+  line-height: 1.35;
   color: var(--text-muted);
   font-weight: 600;
-  margin-bottom: -6px;
 }
 
 .dlg-provider-editor .input-group {
@@ -457,6 +461,98 @@ dialog::backdrop {
 .alias-row .btn-ghost svg {
   width: 14px;
   height: 14px;
+}
+
+/* Модалка «Имена»: та же раскладка шапка / тело / действия.
+   Явная display-раскладка обязательна: .dlg-card сам flex-контейнер
+   и иначе подобрал бы вложенные <dialog>, ломая отступы. */
+.dlg-aliases-editor {
+  padding: 0;
+  max-width: 560px;
+  max-height: 90vh;
+  overflow: hidden;
+  box-shadow: 0 24px 80px oklch(0% 0 0 / 0.35);
+}
+
+.dlg-aliases-editor[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.dlg-aliases-editor > .dlg-header {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 18px 24px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-2);
+}
+
+.dlg-aliases-editor > .dlg-header h3 {
+  margin: 0;
+  font-size: var(--fs-xl);
+}
+
+.dlg-aliases-editor > .dlg-card {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  margin: 0;
+  padding: 20px 24px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  gap: 12px;
+}
+
+.dlg-aliases-editor > #dlg-result-aliases {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 0 24px 14px;
+}
+
+.dlg-aliases-editor > .dlg-panel-actions {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 14px 24px;
+  border-top: 1px solid var(--border);
+  background: var(--surface-2);
+}
+
+.dlg-aliases-editor #dlg-alias-add {
+  flex-shrink: 0;
+  padding: 6px 12px;
+}
+
+.dlg-aliases-editor .hint-top-flush {
+  margin-top: -4px;
+}
+
+.dlg-aliases-editor .alias-row {
+  margin-bottom: 8px;
+}
+
+.dlg-aliases-editor .alias-row:last-child {
+  margin-bottom: 0;
+}
+
+.dlg-aliases-editor .alias-row input {
+  padding: 9px 12px;
+  border-radius: var(--radius-s);
+  font-size: var(--fs-md);
+}
+
+.dlg-aliases-editor .alias-row .btn-ghost {
+  padding: 0 12px;
+  flex: 0 0 auto;
+}
+
+@media (max-width: 560px) {
+  .dlg-aliases-editor {
+    width: 100vw;
+    max-width: none;
+    height: 100vh;
+    max-height: none;
+    border-radius: 0;
+  }
 }
 
 .input-group {

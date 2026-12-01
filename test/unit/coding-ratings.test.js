@@ -49,14 +49,14 @@ test('fetchFromOpenRouter разбирает benchmarks и строит ключ
           {
             model_permaslug: 'openai/gpt-4o-mini',
             display_name: 'GPT-4o mini',
-            coding_index: 72.4,
+            engineering_index: 72.4,
           },
           {
             model_permaslug: 'anthropic/claude-3.5',
             display_name: 'Claude 3.5',
-            coding_index: 88.6,
+            engineering_index: 88.6,
           },
-          { model_permaslug: 'broken/entry', coding_index: null },
+          { model_permaslug: 'broken/entry', engineering_index: null },
         ],
         meta: { as_of: '2026-09-01T00:00:00Z', citation: 'AA', source_url: 'https://aa.example' },
       }),
@@ -66,21 +66,24 @@ test('fetchFromOpenRouter разбирает benchmarks и строит ключ
   const result = await fetchFromOpenRouter('sk-or-test', { fetch: fetchImpl });
   assert.equal(calls.length, 1);
   assert.match(calls[0].url, /openrouter\.ai\/api\/v1\/benchmarks/);
+  assert.match(calls[0].url, /task_type=engineering/);
   assert.equal(calls[0].options.headers.Authorization, 'Bearer sk-or-test');
+  assert.equal(result.taskType, 'engineering');
+  assert.equal(result.indexLabel, 'Engineering Index');
   assert.equal(result.updatedAt, '2026-09-01T00:00:00Z');
   assert.equal(result.ratings['openai/gpt4omini'].score, 72);
   assert.equal(result.ratings['openai/gpt4omini'].tier, 'top');
   assert.equal(result.ratings['gpt4omini'].score, 72, 'ключ без префикса провайдера');
   assert.equal(result.ratings['gpt4omini'].displayName, 'GPT-4o mini');
   assert.equal(result.ratings['anthropic/claude3.5'].tier, 'top');
-  assert.equal(result.ratings['broken/entry'], undefined, 'запись без coding_index пропущена');
+  assert.equal(result.ratings['broken/entry'], undefined, 'запись без индекса пропущена');
 });
 
 test('fetchFromOpenRouter: meta без полей и элементы без display_name', async () => {
   const fetchImpl = async () => ({
     ok: true,
     status: 200,
-    json: async () => ({ data: [{ model_permaslug: 'x/y', coding_index: 10.2 }] }),
+    json: async () => ({ data: [{ model_permaslug: 'x/y', engineering_index: 10.2 }] }),
   });
   const result = await fetchFromOpenRouter('k', { fetch: fetchImpl });
   assert.equal(result.updatedAt, new Date().toISOString().slice(0, 4) + result.updatedAt.slice(4));
@@ -100,6 +103,28 @@ test('fetchFromOpenRouter: HTTP-ошибка и пустой список', asyn
 
   const empty = async () => ({ ok: true, status: 200, json: async () => ({ data: [] }) });
   await assert.rejects(() => fetchFromOpenRouter('k', { fetch: empty }), /Пустой ответ/);
+});
+
+test('fetchFromOpenRouter: пустой Engineering Index → откат на Intelligence Index', async () => {
+  const calls = [];
+  const fetchImpl = async url => {
+    calls.push(String(url));
+    if (String(url).includes('task_type=engineering')) {
+      return { ok: true, status: 200, json: async () => ({ data: [] }) };
+    }
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        data: [{ model_permaslug: 'a/b', display_name: 'B', intelligence_index: 63.4 }],
+      }),
+    };
+  };
+  const result = await fetchFromOpenRouter('k', { fetch: fetchImpl });
+  assert.equal(calls.length, 2);
+  assert.match(calls[1], /task_type=intelligence/);
+  assert.equal(result.ratings['a/b'].score, 63);
+  assert.equal(result.indexLabel, 'Intelligence Index');
 });
 
 test('рейтинг без кэша на диске — пустой, с пояснением', async () => {
@@ -127,7 +152,7 @@ test('refresh сохраняет кэш в файл, следующий get чи
     return {
       ok: true,
       status: 200,
-      json: async () => ({ data: [{ model_permaslug: 'a/b', coding_index: 55 }] }),
+      json: async () => ({ data: [{ model_permaslug: 'a/b', engineering_index: 55 }] }),
     };
   };
   const service = createCodingRatings({ cachePath, fetch: fetchImpl });
@@ -185,7 +210,7 @@ test('недоступный для записи кэш не ломает обн
     fetch: async () => ({
       ok: true,
       status: 200,
-      json: async () => ({ data: [{ model_permaslug: 'a/b', coding_index: 55 }] }),
+      json: async () => ({ data: [{ model_permaslug: 'a/b', engineering_index: 55 }] }),
     }),
   });
   const data = await service.refreshCodingRatings({ apiKey: 'k' });

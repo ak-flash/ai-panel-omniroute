@@ -93,7 +93,7 @@ function formatCodingSourceLabel(meta) {
   const when = meta.updatedAt ? new Date(meta.updatedAt).toLocaleDateString('ru-RU') : '';
   const src =
     meta.source === 'artificial-analysis via openrouter'
-      ? 'Artificial Analysis (Coding Index) via OpenRouter'
+      ? `Artificial Analysis${meta.indexLabel ? ` (${meta.indexLabel})` : ''} via OpenRouter`
       : meta.source;
   return when ? `${src} • ${when}` : src;
 }
