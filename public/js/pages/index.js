@@ -506,7 +506,7 @@ function renderTokenHarborCard(data) {
 
   const setPercent = (valueId, barId, progressId, pctId, pct, label) => {
     const value = $id(valueId);
-    if (value) value.textContent = Math.round(pct) + '% used';
+    if (value) value.textContent = Math.round(pct) + '%';
     const shown = Math.min(100, Math.max(0, pct));
     const bar = $id(barId);
     if (bar) {
@@ -525,7 +525,7 @@ function renderTokenHarborCard(data) {
   };
 
   setPercent('th-plan-usage', 'th-plan-bar', 'th-plan-progress', 'th-plan-pct', planPct, 'Agent Pass');
-  setPercent('th-free-usage', 'th-free-bar', 'th-free-progress', 'th-free-pct', freePct, 'Free model allowance');
+  setPercent('th-free-usage', 'th-free-bar', 'th-free-progress', 'th-free-pct', freePct, 'Free model');
 
   // Момент сброса окна: либо resets_in_sec, либо timestamp (ISO/сек/мс).
   // Сохраняем дедлайн, чтобы таймер на странице обновлял «Сброс: …».

@@ -104,11 +104,11 @@ const _DIALOG_HTML = `<dialog id="dlg" aria-labelledby="dlg-title">
         </table>
       </div>
       <div id="dlg-provider-form" hidden>
-        <div id="dlg-account-fields">
+        <div id="dlg-account-fields" hidden>
           <label for="dlg-account-name">Имя для сопоставления</label>
           <input type="text" id="dlg-account-name" placeholder="например, work" autocomplete="off" pattern="[a-z0-9_-]{1,32}">
         </div>
-        <div id="dlg-provider-add-fields">
+        <div id="dlg-provider-add-fields" hidden>
           <label for="dlg-provider">Провайдер</label>
           <select id="dlg-provider" class="select">
             <option value="xkiro">xKiro</option>
@@ -216,6 +216,7 @@ const _DIALOG_HTML = `<dialog id="dlg" aria-labelledby="dlg-title">
     <div class="dlg-panel-actions">
       <button type="button" id="dlg-save-provider" class="btn btn-primary">Проверить и сохранить</button>
       <button type="button" id="dlg-remove" class="btn btn-danger" hidden>Удалить ключ</button>
+    </div>
     </div>
     </div>
     <div class="dlg-panel" id="dlg-panel-omni" role="tabpanel" aria-labelledby="dlg-tab-omni" tabindex="0" hidden>

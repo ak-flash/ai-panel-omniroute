@@ -12,7 +12,7 @@ import { vaultSet, vaultGet } from '../settings.js';
 import { start } from '../boot.js';
 import { extractComboTargets, combosFromResponse, applyAliases } from '../combos.js';
 import { loadAliases } from '../aliases.js';
-import { recentComboRows } from '../call-logs.js';
+import { recentComboRows, callLogsFromResponse } from '../call-logs.js';
 import { matchModel } from '../model-match.js';
 import { showToast } from '../toast.js';
 import { reorderItems, toComboIndex as mapComboIndex } from '../combo-order.js';
@@ -39,8 +39,16 @@ const $comboRecentBody = $id('combo-recent-body');
 
 // Сколько последних combo-запросов показывать
 const RECENT_LIMIT = 10;
-// Сколько записей лога запросить у OmniRoute, чтобы выбрать из них combo-строки
-const RECENT_FETCH_LIMIT = 200;
+// Сначала запрашиваем небольшой срез: обычно combo-строк хватает, а ответ заметно легче.
+// Если combo-строк мало и страница заполнена целиком — один раз дотягиваем расширенный лимит.
+const RECENT_FETCH_LIMIT = 60;
+const RECENT_FETCH_LIMIT_FALLBACK = 200;
+// Короткий клиентский кеш: повторное открытие/обновление страницы в пределах TTL
+// не дёргает тяжёлый call-logs заново. Кнопка «Обновить» обходит кеш.
+const RECENT_CACHE_TTL_MS = 15000;
+let recentCacheData = null;
+let recentCacheAt = 0;
+let recentLoadVersion = 0;
 // Таймаут тестового запроса модели
 
 // Состояние страницы Combo (локальное — другим страницам не нужно)
@@ -735,21 +743,59 @@ function selectCombo(id) {
 
 /* ---------- последние combo-запросы → реальная модель ---------- */
 
+function renderRecentRows(data) {
+  const rows = recentComboRows(data, RECENT_LIMIT);
+  renderComboRecentTable(rows, {
+    recent: $comboRecent,
+    status: $comboRecentStatus,
+    meta: $comboRecentMeta,
+    body: $comboRecentBody,
+  });
+  return rows;
+}
+
+function isRecentCacheFresh() {
+  return Boolean(recentCacheData) && Date.now() - recentCacheAt < RECENT_CACHE_TTL_MS;
+}
+
+function shouldFetchRecentFallback(data, limit) {
+  const allRows = callLogsFromResponse(data);
+  const comboRows = recentComboRows(data, RECENT_LIMIT);
+  return allRows.length >= limit && comboRows.length < RECENT_LIMIT;
+}
+
 /** Загружает последние combo-запросы и рендерит таблицу «combo → модель» */
-async function loadComboRecent() {
+async function loadComboRecent({ force = false } = {}) {
   if (!$comboRecent || !$comboRecentBody) return;
+  const version = ++recentLoadVersion;
+
+  if (!force && isRecentCacheFresh()) {
+    $comboRecent.hidden = false;
+    renderRecentRows(recentCacheData);
+    return;
+  }
+
   if ($comboRecentStatus) $comboRecentStatus.textContent = 'Загружаю последние запросы…';
   $comboRecent.hidden = false;
   try {
-    const data = await omniFetch(CALL_LOGS_URL(RECENT_FETCH_LIMIT));
-    const rows = recentComboRows(data, RECENT_LIMIT);
-    renderComboRecentTable(rows, {
-      recent: $comboRecent,
-      status: $comboRecentStatus,
-      meta: $comboRecentMeta,
-      body: $comboRecentBody,
-    });
+    let data = await omniFetch(CALL_LOGS_URL(RECENT_FETCH_LIMIT));
+    if (version !== recentLoadVersion) return;
+
+    let rows = renderRecentRows(data);
+    if (shouldFetchRecentFallback(data, RECENT_FETCH_LIMIT)) {
+      const fullData = await omniFetch(CALL_LOGS_URL(RECENT_FETCH_LIMIT_FALLBACK));
+      if (version !== recentLoadVersion) return;
+      data = fullData;
+      rows = renderRecentRows(data);
+    }
+
+    // Кешируем только успешный ответ, чтобы временная ошибка не залипала.
+    recentCacheData = data;
+    recentCacheAt = Date.now();
+    // rows уже отрисованы; переменная оставлена для читаемости потока.
+    void rows;
   } catch (err) {
+    if (version !== recentLoadVersion) return;
     console.error('[Combo] loadComboRecent failed:', err);
     if ($comboRecentStatus) {
       const detail = formatErrorDetail(err);
@@ -794,7 +840,7 @@ on($comboSelect, 'change', () => selectCombo($comboSelect.value));
 
 on($comboRefresh, 'click', () => {
   loadCombos();
-  loadComboRecent();
+  loadComboRecent({ force: true });
 });
 
 start();

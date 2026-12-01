@@ -302,13 +302,14 @@ function openProviderEditor(accountName, providerId) {
   providerAccountMode = true;
   const editor = ensureProviderEditorDialog();
   if (editor && !editor.open) editor.showModal();
+  if ($dlgProviderFields) $dlgProviderFields.hidden = false;
   if ($dlgAccountName) $dlgAccountName.value = accountName;
   const select = $id('dlg-provider');
   if (select) select.value = providerId;
   if ($dlgAccountFields) $dlgAccountFields.hidden = false;
   if ($dlgProviderAddFields) $dlgProviderAddFields.hidden = false;
   const save = $id('dlg-save-provider');
-  if (save) save.hidden = false;
+  save?.removeAttribute('hidden');
   renderDlgProviderFields();
 }
 
@@ -870,9 +871,10 @@ export function initSettingsDialog() {
     providerAccountMode = true;
     const editor = ensureProviderEditorDialog();
     if (editor && !editor.open) editor.showModal();
+    if ($dlgProviderFields) $dlgProviderFields.hidden = false;
     if ($dlgAccountFields) $dlgAccountFields.hidden = false;
     if ($dlgProviderAddFields) $dlgProviderAddFields.hidden = false;
-    if ($id('dlg-save-provider')) $id('dlg-save-provider').hidden = false;
+    $id('dlg-save-provider')?.removeAttribute('hidden');
     renderDlgProviderFields();
     $dlgAccountName?.focus();
   });
