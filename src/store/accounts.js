@@ -22,7 +22,7 @@
 
 const { StoreError, encryptValue, decryptValue } = require('./crypto');
 
-const ACCOUNT_NAME_PATTERN = /^[a-z0-9_-]{1,32}$/;
+const ACCOUNT_NAME_PATTERN = /^[a-z0-9_-]{1,32}$/i;
 
 // Список провайдеров и соответствие «ключ хранилища → поле credentials»
 // берём из дескрипторов (P2-1), чтобы новый провайдер не требовал
@@ -162,10 +162,15 @@ function accountToPublicView(name, byProvider, createdAt, updatedAt) {
     name,
     createdAt: Number(createdAt),
     updatedAt: Number(updatedAt),
+    // Generic list is used by the settings table; has* fields remain for
+    // backwards compatibility with existing API consumers.
+    providers: Object.keys(byProvider),
     hasXkiro: Boolean(byProvider.xkiro),
     hasAgentrouter: Boolean(byProvider.agentrouter),
     hasOpenrouter: Boolean(byProvider.openrouter),
     hasSelora: Boolean(byProvider.selora),
+    hasExperiential: Boolean(byProvider.experiential),
+    hasTokenharbor: Boolean(byProvider.tokenharbor),
     hasOmniroute: Boolean(byProvider.omniroute),
     hasAntigravity: Boolean(byProvider.antigravity),
   };

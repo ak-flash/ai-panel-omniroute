@@ -90,17 +90,36 @@ const _DIALOG_HTML = `<dialog id="dlg" aria-labelledby="dlg-title">
           <p class="dlg-card-sub">Хранятся на сервере в зашифрованном виде (SQLite + AES-256-GCM)</p>
         </div>
       </div>
-      <label for="dlg-provider">Провайдер</label>
-      <select id="dlg-provider" class="select">
-        <option value="xkiro">xKiro</option>
-        <option value="agentrouter">AgentRouter</option>
-        <option value="openrouter">OpenRouter</option>
-        <option value="selora">Selora</option>
-        <option value="experiential">Experiential Labs</option>
-        <option value="tokenharbor">Token Harbor</option>
-        <option value="antigravity">Antigravity</option>
-      </select>
+      <div class="dlg-card-head dlg-provider-toolbar">
+        <div>
+          <h4 class="dlg-card-title">Настроенные провайдеры</h4>
+          <p class="dlg-card-sub">Секреты хранятся на сервере и не отображаются повторно</p>
+        </div>
+        <button type="button" id="dlg-provider-add" class="btn btn-primary">+ Добавить</button>
+      </div>
+      <div class="table-wrap dlg-provider-table-wrap">
+        <table class="dlg-provider-table">
+          <thead><tr><th>Имя</th><th>Провайдер</th><th>Статус</th></tr></thead>
+          <tbody id="dlg-providers-list"><tr><td colspan="3" class="hint">Загрузка…</td></tr></tbody>
+        </table>
+      </div>
+      <div class="dlg-provider-add-row">
+        <label for="dlg-provider">Провайдер для добавления</label>
+        <select id="dlg-provider" class="select">
+          <option value="xkiro">xKiro</option>
+          <option value="agentrouter">AgentRouter</option>
+          <option value="openrouter">OpenRouter</option>
+          <option value="selora">Selora</option>
+          <option value="experiential">Experiential Labs</option>
+          <option value="tokenharbor">Token Harbor</option>
+          <option value="antigravity">Antigravity</option>
+        </select>
+      </div>
       <!-- Поля ключа xKiro -->
+      <div id="dlg-account-fields" hidden>
+        <label for="dlg-account-name">Имя для сопоставления</label>
+        <input type="text" id="dlg-account-name" placeholder="например, work" autocomplete="off" pattern="[a-z0-9_-]{1,32}">
+      </div>
       <div id="dlg-xkiro-fields">
         <label for="dlg-key">API-ключ</label>
         <div class="input-group">
@@ -202,7 +221,7 @@ const _DIALOG_HTML = `<dialog id="dlg" aria-labelledby="dlg-title">
     <div id="dlg-result-provider" class="dlg-result" role="status" hidden></div>
     <div class="dlg-panel-actions">
       <button type="button" id="dlg-save-provider" class="btn btn-primary">Проверить и сохранить</button>
-      <button type="button" id="dlg-remove" class="btn btn-danger">Удалить ключ</button>
+      <button type="button" id="dlg-remove" class="btn btn-danger" hidden>Удалить ключ</button>
     </div>
     </div>
     <div class="dlg-panel" id="dlg-panel-omni" role="tabpanel" aria-labelledby="dlg-tab-omni" tabindex="0" hidden>

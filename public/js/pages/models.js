@@ -48,7 +48,7 @@ let modelsLoading = false;
 const modelCheck = createComboModelCheck({
   onUpdate: () => filterModels(),
   notify: showToast,
-  testModel: testComboModel,
+  testModel: (modelId, providerId) => testComboModel(modelId, providerId, true),
   modelIdOf: target => {
     const providerId = session.modelsProvider ? session.modelsProvider.id : '';
     const modelId = String(target && target.modelId ? target.modelId : '');
@@ -260,13 +260,23 @@ function modelCheckCell(model) {
     setIcon(btn, 'x-circle');
     btn.classList.add('combo-test-err');
     btn.title = (state.detail || 'Модель не ответила') + ' — проверить снова';
-    btn.addEventListener('click', () => modelCheck.run({ modelId: model.id }, key));
+    btn.addEventListener('click', () =>
+      modelCheck.run(
+        { modelId: model.id, providerId: session.modelsProvider && session.modelsProvider.id },
+        key
+      )
+    );
   } else {
     setIcon(btn, 'check-circle');
     if (state && state.state === 'ok') {
       btn.title = 'Модель ответила за ' + state.ms + ' мс — проверить снова';
     }
-    btn.addEventListener('click', () => modelCheck.run({ modelId: model.id }, key));
+    btn.addEventListener('click', () =>
+      modelCheck.run(
+        { modelId: model.id, providerId: session.modelsProvider && session.modelsProvider.id },
+        key
+      )
+    );
   }
   wrap.appendChild(btn);
   if (state && state.state === 'loading') {
@@ -291,7 +301,7 @@ function modelRow(model) {
 
   const tdId = document.createElement('td');
   tdId.textContent = model.id;
-  tdId.appendChild(copyModelBtn(model));
+  tdId.appendChild(modelCheckCell(model));
   if (isModelInCombo(model)) {
     const b = document.createElement('span');
     b.className = 'badge combo';
@@ -299,8 +309,7 @@ function modelRow(model) {
     b.style.marginLeft = '8px';
     tdId.appendChild(b);
   }
-
-  tdId.appendChild(modelCheckCell(model));
+  tdId.appendChild(copyModelBtn(model));
 
   const tdCode = codingCell(model);
 

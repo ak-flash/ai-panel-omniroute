@@ -11,7 +11,7 @@
 const { AppError, readJson, sendJson } = require('../http');
 
 function pickAccountName(value) {
-  if (typeof value !== 'string' || !/^[a-z0-9_-]{1,32}$/.test(value)) {
+  if (typeof value !== 'string' || !/^[a-z0-9_-]{1,32}$/i.test(value)) {
     throw new AppError(400, 'invalid_account_name', 'Имя аккаунта: 1–32 символа из [a-z0-9_-]');
   }
   return value;

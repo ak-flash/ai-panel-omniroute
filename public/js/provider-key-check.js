@@ -163,7 +163,7 @@ export function emptyLine(descriptor, hasStored) {
  */
 export async function runProviderKeyCheck(opts) {
   const descriptor = PROVIDER_KEY_CHECKS[opts.id];
-  if (!descriptor) return; // antigravity и неизвестные — проверять нечего
+  if (!descriptor) return false; // antigravity и неизвестные — проверять нечего
 
   if (!opts.candidate) {
     // Пустое поле секрета = «не изменять»: ключ остаётся в хранилище.
@@ -177,7 +177,7 @@ export async function runProviderKeyCheck(opts) {
         (hasStored ? ' — оставляю сохранённый' : '')
     );
     opts.setLine(emptyLine(descriptor, hasStored), false);
-    return;
+    return hasStored;
   }
 
   console.info(descriptor.logTag + ' проверка ' + descriptor.nounGenitive + '…');
@@ -194,5 +194,7 @@ export async function runProviderKeyCheck(opts) {
   } catch (err) {
     console.warn(descriptor.logTag + ' проверка не прошла', err);
     opts.setLine(failureLine(descriptor, err), true);
+    return false;
   }
+  return true;
 }

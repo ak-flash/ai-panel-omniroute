@@ -1,3 +1,5 @@
+import { keyForProvider, getAgentRouterUserId } from './settings.js';
+
 const MODEL_TEST_TIMEOUT_MS = 30000;
 
 export function comboTestModelId(target) {
@@ -27,13 +29,48 @@ function hasUsableContent(content) {
 
 /** Мини-запрос к конкретной модели через OmniRoute: запас токенов
  * покрывает reasoning и видимый ответ. Возвращает время ответа или кидает ошибку. */
-export async function testComboModel(modelId) {
+function providerFromModelId(modelId) {
+  const slash = String(modelId).indexOf('/');
+  return slash > 0 ? String(modelId).slice(0, slash).toLowerCase() : '';
+}
+
+const DIRECT_PROVIDER_IDS = new Set([
+  'xkiro',
+  'agentrouter',
+  'openrouter',
+  'selora',
+  'experiential',
+  'tokenharbor',
+]);
+
+function providerHeaders(providerId) {
+  const headers = { 'content-type': 'application/json', 'X-OmniRoute-No-Cache': 'true' };
+  const key = keyForProvider(providerId);
+  if (key) {
+    if (providerId === 'selora' || providerId === 'xkiro') headers['x-api-key'] = key;
+    else headers.authorization = 'Bearer ' + key;
+  }
+  if (providerId === 'agentrouter') {
+    const userId = getAgentRouterUserId();
+    if (userId) headers['x-agentrouter-user-id'] = userId;
+  }
+  return headers;
+}
+
+export async function testComboModel(modelId, providerIdOverride = '', useProviderApi = false) {
   const startedAt = performance.now();
+  const providerId = String(providerIdOverride || providerFromModelId(modelId)).toLowerCase();
   let response;
   try {
-    response = await fetch('/omniroute/v1/chat/completions', {
+    const direct = useProviderApi && DIRECT_PROVIDER_IDS.has(providerId);
+    const directUrl = direct
+      ? '/proxy/' + encodeURIComponent(providerId) + '/v1/chat/completions'
+      : '/omniroute/v1/chat/completions';
+    response = await fetch(directUrl, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'X-OmniRoute-No-Cache': 'true' },
+      headers: direct
+        ? providerHeaders(providerId)
+        : { 'content-type': 'application/json', 'X-OmniRoute-No-Cache': 'true' },
       body: JSON.stringify({
         model: modelId,
         messages: [{ role: 'user', content: 'Reply with exactly one word: pong' }],

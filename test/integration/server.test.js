@@ -612,6 +612,7 @@ test('CLI: node server.js поднимается, отдаёт /api/config и к
         { id: 'openrouter', name: 'OpenRouter' },
         { id: 'selora', name: 'Selora' },
         { id: 'experiential', name: 'Experiential Labs' },
+        { id: 'tokenharbor', name: 'Token Harbor' },
       ]
     );
     // Хранилище свежее и изолированное: ключей нет ни у одного провайдера

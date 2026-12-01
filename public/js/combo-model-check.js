@@ -41,7 +41,7 @@ export function createComboModelCheck({
       results.set(key, { state: 'loading' });
       onUpdate();
       try {
-        const res = await testModel(modelIdOf(target));
+        const res = await testModel(modelIdOf(target), target && target.providerId);
         results.set(key, { state: 'ok', ms: res.ms });
         notify('Модель отвечает: ' + res.ms + ' мс');
       } catch (err) {

@@ -84,6 +84,7 @@ let deadlineShort = null;
 let deadlineLong = null;
 let deadlineFree = null;
 let agentRouterUsage = null; // последний ответ /api/providers/agentrouter/usage (для порогов)
+let tokenHarborResetDeadline = null; // мс-дедлайн сброса недельной квоты Token Harbor
 
 // Множество id уведомлений, уже показанных в этой сессии — чтобы
 // один и тот же тост не появлялся после каждой кнопки «Обновить».
@@ -480,6 +481,106 @@ function renderSeloraWindow(w, prefix) {
   }
 }
 
+/* ---------- Token Harbor: недельная квота (free-tier) ---------- */
+
+function renderTokenHarborCard(data) {
+  const $card = $id('th-card');
+  if (!$card) return;
+  $card.hidden = false;
+  const $err = $id('th-error');
+  if ($err) $err.hidden = true;
+
+  const plan = $id('th-plan');
+  const planLabel = data.plan ? String(data.plan).trim() : '';
+  if (plan) {
+    plan.textContent = planLabel.toUpperCase();
+    plan.hidden = !planLabel;
+  }
+
+  // Адаптер кладёт недельное окно в windows[]; берём первое kind === 'week'
+  const w = Array.isArray(data.windows) ? data.windows.find(x => x && x.kind === 'week') : null;
+
+  // Процент: used_pct из free-tier, иначе считаем из used/limit
+  let usedPct = w && Number.isFinite(w.used_pct) ? Math.max(0, w.used_pct) : null;
+  if (usedPct == null && w && w.limit > 0 && Number.isFinite(w.used)) {
+    usedPct = (w.used / w.limit) * 100;
+  }
+  if (usedPct == null) usedPct = 0;
+  const shownPct = Math.min(100, usedPct);
+
+  const $usage = $id('th-usage');
+  if ($usage) {
+    if (w && (Number.isFinite(w.used) || Number.isFinite(w.limit))) {
+      $usage.textContent = compact(Number(w.used) || 0) + ' / ' + compact(Number(w.limit) || 0);
+    } else {
+      $usage.textContent = Math.round(usedPct) + '%';
+    }
+  }
+
+  const bar = $id('th-bar');
+  const progress = $id('th-progress');
+  if (bar) {
+    bar.style.width = shownPct + '%';
+    bar.classList.remove('warn', 'danger');
+    const cls = barClass(shownPct);
+    if (cls) bar.classList.add(cls);
+  }
+  if (progress) {
+    progress.setAttribute('aria-valuenow', String(Math.round(shownPct)));
+    progress.setAttribute(
+      'aria-valuetext',
+      w && Number.isFinite(w.limit)
+        ? `${compact(Number(w.used) || 0)} из ${compact(Number(w.limit) || 0)}`
+        : `${Math.round(usedPct)}% недельной квоты`
+    );
+  }
+
+  const pctEl = $id('th-pct');
+  if (pctEl) pctEl.textContent = Math.round(usedPct) + '%';
+
+  // Момент сброса окна: либо resets_in_sec, либо timestamp (ISO/сек/мс).
+  // Сохраняем дедлайн, чтобы таймер на странице обновлял «Сброс: …».
+  tokenHarborResetDeadline = tokenHarborDeadline(w);
+  renderTokenHarborReset();
+}
+
+/** Дедлайн сброса недельного окна в мс или null, если API его не отдал. */
+function tokenHarborDeadline(w) {
+  if (!w) return null;
+  if (Number.isFinite(w.resets_in_sec) && w.resets_in_sec > 0) {
+    return Date.now() + w.resets_in_sec * 1000;
+  }
+  if (w.reset_at) {
+    const raw = w.reset_at;
+    // Число — секунды Unix, если меньше ~ 1e11 (иначе уже миллисекунды)
+    const at = typeof raw === 'number' ? (raw < 1e11 ? raw * 1000 : raw) : new Date(raw).getTime();
+    if (Number.isFinite(at)) return at;
+  }
+  return null;
+}
+
+function renderTokenHarborReset() {
+  const reset = $id('th-reset');
+  if (!reset) return;
+  if (tokenHarborResetDeadline == null) {
+    reset.textContent = '—';
+    return;
+  }
+  const sec = Math.round((tokenHarborResetDeadline - Date.now()) / 1000);
+  reset.textContent = sec > 0 ? dur(sec) : 'обновляется…';
+}
+
+const loadTokenHarborCard = createWalletCard({
+  id: 'tokenharbor',
+  name: 'Token Harbor',
+  cardId: 'th-card',
+  errorId: 'th-error',
+  errorPrefix: 'Не удалось получить квоту',
+  hasKey: () => hasProviderKey('tokenharbor'),
+  isActive: () => isActiveProvider('tokenharbor'),
+  render: renderTokenHarborCard,
+});
+
 /* ---------- index: первые модели Combo ---------- */
 async function loadIndexComboFirst() {
   const $sec = $id('index-combo');
@@ -556,6 +657,7 @@ export async function init() {
     loadOpenRouterCard();
     loadSeloraCard();
     loadExperientialCard();
+    loadTokenHarborCard();
     loadIndexComboFirst();
     return;
   }
@@ -576,6 +678,7 @@ export async function init() {
   loadOpenRouterCard();
   loadSeloraCard();
   loadExperientialCard();
+  loadTokenHarborCard();
   loadIndexComboFirst();
 }
 
@@ -587,6 +690,7 @@ function refreshAll() {
   loadOpenRouterCard();
   loadSeloraCard();
   loadExperientialCard();
+  loadTokenHarborCard();
   renderAgentRouterRelease();
 }
 
@@ -629,6 +733,7 @@ setInterval(() => {
   tickFree();
   tickAntigravity();
   renderAgentRouterRelease();
+  renderTokenHarborReset();
 }, 60000);
 
 // После привязки Google в диалоге настроек — перезагрузить квоты

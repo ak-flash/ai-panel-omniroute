@@ -34,14 +34,32 @@ function createTokenHarborProvider(config = {}) {
     const usedPct = Number(d.used_pct);
     const limit = Number(d.limit);
     const used = Number(d.used);
+    // Окно недельное (7 дней). Поля ниже в разных версиях API называются
+    // по-разному, поэтому берём первое найденное.
     const window = {
       kind: 'week',
       used_pct: Number.isFinite(usedPct) ? usedPct : null,
       used: Number.isFinite(used) ? used : null,
       limit: Number.isFinite(limit) ? limit : null,
-      reset_at: d.reset_at || d.window_reset_at || null,
+      reset_at: d.reset_at || d.window_reset_at || d.resets_at || null,
+      resets_in_sec: (() => {
+        const candidates = [d.resets_in_sec, d.reset_in_sec, d.window_resets_in_sec];
+        for (const v of candidates) {
+          const n = Number(v);
+          if (Number.isFinite(n) && n >= 0) return n;
+        }
+        return null;
+      })(),
     };
-    return { status: 200, data: { plan: d.plan_name || null, windows: [window], allowance: d } };
+    return {
+      status: 200,
+      data: {
+        plan: d.plan_name || null,
+        on_plan: d.on_plan === undefined ? null : d.on_plan === true,
+        windows: [window],
+        allowance: d,
+      },
+    };
   }
 
   async function getModels(key = '') {

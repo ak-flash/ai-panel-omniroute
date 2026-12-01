@@ -28,10 +28,12 @@ import {
   fetchGoogleTokenStatus,
   startGoogleAuth,
   pasteGoogleAuth,
+  listProviderAccounts,
+  createProviderAccount,
   AG_ERROR_MESSAGES,
 } from './api.js';
 import { dur } from './formatters.js';
-import { runProviderKeyCheck } from './provider-key-check.js';
+import { runProviderKeyCheck, PROVIDER_KEY_CHECKS } from './provider-key-check.js';
 import { renderAliasRows, collectAliasesFromUI } from './aliases.js';
 import {
   readNotificationThresholds,
@@ -43,9 +45,13 @@ import {
 import { closeTopbar } from './topbar.js';
 import { session } from './session.js';
 import { emit } from './events.js';
+import { showToast } from './toast.js';
 
 let $dlg,
   $dlgKey,
+  $dlgAccountName,
+  $dlgAccountFields,
+  providerAccountMode = false,
   $dlgArKey,
   $dlgOrKey,
   $dlgSeloraKey,
@@ -162,7 +168,7 @@ function renderDlgProviderFields() {
   const $save = $id('dlg-save-provider');
   const $remove = $id('dlg-remove');
   if ($save) $save.hidden = noKeyFields;
-  if ($remove) $remove.hidden = noKeyFields;
+  if ($remove) $remove.hidden = noKeyFields || providerAccountMode;
 }
 
 // Обновляет статусную строку в форме Antigravity по данным сервера
@@ -194,7 +200,74 @@ async function refreshAgStatus(prefix) {
   }
 }
 
+const ACCOUNT_PROVIDER_LABELS = {
+  xkiro: 'xKiro',
+  agentrouter: 'AgentRouter',
+  openrouter: 'OpenRouter',
+  selora: 'Selora',
+  experiential: 'Experiential Labs',
+  tokenharbor: 'Token Harbor',
+  antigravity: 'Antigravity',
+};
+
+function selectedCredentialFields(provider) {
+  if (provider === 'agentrouter') {
+    return { api_key: $dlgArKey?.value.trim() || '', user_id: $dlgArUser?.value.trim() || '' };
+  }
+  if (provider === 'antigravity') return {};
+  if (provider === 'omniroute') return { url: $id('dlg-omni-urls')?.value.trim() || '', key: $id('dlg-omni-key')?.value.trim() || '' };
+  const key = {
+    xkiro: $dlgKey,
+    openrouter: $dlgOrKey,
+    selora: $dlgSeloraKey,
+    experiential: $dlgExperientialKey,
+    tokenharbor: $dlgTokenHarborKey,
+  }[provider];
+  return { api_key: key?.value.trim() || '' };
+}
+
+function renderProviderAccounts(accounts = []) {
+  const list = $id('dlg-providers-list');
+  if (!list) return;
+  list.textContent = '';
+  if (!accounts.length) {
+    const row = document.createElement('tr');
+    const cell = document.createElement('td');
+    cell.colSpan = 3;
+    cell.className = 'hint';
+    cell.textContent = 'Пока нет настроенных провайдеров';
+    row.appendChild(cell);
+    list.appendChild(row);
+    return;
+  }
+  for (const account of accounts) {
+    const providers = Array.isArray(account.providers)
+      ? account.providers.filter(id => ACCOUNT_PROVIDER_LABELS[id])
+      : Object.keys(ACCOUNT_PROVIDER_LABELS).filter(id => account['has' + id.charAt(0).toUpperCase() + id.slice(1)]);
+    for (const provider of providers) {
+      const row = document.createElement('tr');
+      for (const value of [account.name, ACCOUNT_PROVIDER_LABELS[provider], 'Сохранён']) {
+        const cell = document.createElement('td');
+        cell.textContent = value;
+        row.appendChild(cell);
+      }
+      list.appendChild(row);
+    }
+  }
+}
+
+async function loadProviderAccounts() {
+  try {
+    const result = await listProviderAccounts();
+    renderProviderAccounts(result.accounts || []);
+  } catch (err) {
+    const list = $id('dlg-providers-list');
+    if (list) list.textContent = 'Не удалось загрузить список: ' + (err.message || err);
+  }
+}
+
 function openDialog() {
+  providerAccountMode = false;
   $dlgKey.value = '';
   if ($dlgArKey) $dlgArKey.value = '';
   if ($dlgOrKey) $dlgOrKey.value = '';
@@ -214,6 +287,7 @@ function openDialog() {
   if ($omniKey) $omniKey.value = '';
   // Статус токена — с сервера (сами секреты клиенту не возвращаются)
   refreshAgStatus();
+  loadProviderAccounts();
   // Статусные строки всех разделов — чистые
   for (const t of DLG_TABS) {
     const $res = $id(t.result);
@@ -231,7 +305,8 @@ function openDialog() {
     } catch {
       /* нет хранилища */
     }
-    // Список провайдеров — с сервера (/api/config): хардкод здесь
+    if ($dlgAccountFields) $dlgAccountFields.hidden = false;
+  // Список провайдеров — с сервера (/api/config): хардкод здесь
     // расходился с реестром, и новый провайдер не восстанавливался
     // при открытии диалога.
     const known = (session.providers.length ? session.providers : []).map(p => p.id);
@@ -337,6 +412,75 @@ async function agPaste() {
 
 async function saveProviderSettings() {
   const $dlgProviderSel = $id('dlg-provider');
+  const accountName = $dlgAccountName ? $dlgAccountName.value.trim().toLowerCase() : '';
+  const providerId = $dlgProviderSel ? $dlgProviderSel.value : 'xkiro';
+  const $accountResult = $id('dlg-result-provider');
+  const saveButton = $id('dlg-save-provider');
+  if (!providerAccountMode && !accountName) return saveLegacyProviderSettings();
+  if (!accountName || !/^[a-z0-9_-]{1,32}$/.test(accountName)) {
+    showResult($accountResult, true, 'Укажите имя: 1–32 символа из a-z, 0-9, _ или -');
+    return;
+  }
+  if (providerId === 'antigravity') {
+    showResult($accountResult, true, 'Antigravity настраивается через вход Google и пока не добавляется в аккаунты');
+    return;
+  }
+  const credentials = selectedCredentialFields(providerId);
+  const hasSecret = Object.values(credentials).some(Boolean);
+  if (!hasSecret) {
+    showResult($accountResult, true, 'Укажите API-ключ провайдера');
+    return;
+  }
+  if (providerId === 'agentrouter' && !credentials.user_id) {
+    showResult($accountResult, true, 'Укажите User ID AgentRouter');
+    return;
+  }
+  // The account store uses the historical AgentRouter field names.
+  const storedCredentials =
+    providerId === 'agentrouter'
+      ? { key: credentials.api_key, userId: credentials.user_id }
+      : credentials;
+  const previousLine = $accountResult;
+  let checkPassed = true;
+  if (PROVIDER_KEY_CHECKS[providerId] && credentials.api_key) {
+    await runProviderKeyCheck({
+      id: providerId,
+      candidate: credentials.api_key,
+      userId: credentials.user_id,
+      request: (path, payload) => providerRequest(path, { provider: { id: providerId, name: ACCOUNT_PROVIDER_LABELS[providerId] }, key: payload.key, userId: payload.userId }),
+      readFlag: () => false,
+      setLine: (line, isErr) => {
+        checkPassed = !isErr;
+        showResult(previousLine, isErr, line);
+      },
+    });
+    if (!checkPassed) return;
+  }
+  if (saveButton) saveButton.disabled = true;
+  try {
+    await createProviderAccount(accountName, { [providerId]: storedCredentials });
+    showToast('Сохранено');
+    if ($dlgAccountName) $dlgAccountName.value = '';
+    if ($dlgAccountFields) $dlgAccountFields.hidden = true;
+    for (const input of [$dlgKey, $dlgArKey, $dlgOrKey, $dlgSeloraKey, $dlgExperientialKey, $dlgTokenHarborKey]) if (input) input.value = '';
+    try {
+      renderProviderAccounts((await listProviderAccounts()).accounts || []);
+    } catch {
+      // Сохранение уже подтверждено сервером; таблица обновится при следующем открытии.
+    }
+    showResult(previousLine, false, 'Сохранено.');
+    $dlg.close();
+  } catch (err) {
+    showResult(previousLine, true, 'Сохранить не удалось: ' + (err.message || err));
+    showToast('Не удалось сохранить провайдера', { type: 'error' });
+  } finally {
+    if (saveButton) saveButton.disabled = false;
+  }
+  return;
+}
+
+async function saveLegacyProviderSettings() {
+  const $dlgProviderSel = $id('dlg-provider');
   // Проверяем ключ того провайдера, который выбран в разделе
   const dlgProvider = $dlgProviderSel ? $dlgProviderSel.value : 'xkiro';
   const arUserCandidate = $dlgArUser ? $dlgArUser.value.trim() : '';
@@ -417,6 +561,10 @@ async function saveProviderSettings() {
   if ($dlgOrKey) $dlgOrKey.value = '';
   if ($dlgSeloraKey) $dlgSeloraKey.value = '';
   if ($dlgExperientialKey) $dlgExperientialKey.value = '';
+  if ($dlgTokenHarborKey) $dlgTokenHarborKey.value = '';
+  if ($dlgAccountName) $dlgAccountName.value = '';
+  if ($dlgAccountFields) $dlgAccountFields.hidden = false;
+  providerAccountMode = true;
   // Перечитываем /api/config: флаги has*Key у провайдеров обновились,
   // иначе страница до перезагрузки считала, что ключа нет (P3-7)
   await refreshProviderFlags();
@@ -433,7 +581,9 @@ async function saveProviderSettings() {
           ? seloraCandidate
           : dlgProvider === 'experiential'
             ? experientialCandidate
-            : xkiroCandidate;
+            : dlgProvider === 'tokenharbor'
+              ? tokenharborCandidate
+              : xkiroCandidate;
   // antigravity: токен живёт на сервере — проверять в диалоге нечего
   await runProviderKeyCheck({
     id: dlgProvider,
@@ -607,6 +757,8 @@ async function removeDialogKey() {
 export function initSettingsDialog() {
   $dlg = $id('dlg');
   $dlgKey = $id('dlg-key');
+  $dlgAccountName = $id('dlg-account-name');
+  $dlgAccountFields = $id('dlg-account-fields');
   $dlgArKey = $id('dlg-agentrouter-key');
   $dlgOrKey = $id('dlg-openrouter-key');
   $dlgSeloraKey = $id('dlg-selora-key');
@@ -624,6 +776,7 @@ export function initSettingsDialog() {
   });
   $dlgRemove = $id('dlg-remove');
   if (!$dlg) return; // диалог есть на всех страницах, но проверимся
+  providerAccountMode = false;
 
   on($id('setup-open-settings'), 'click', () => {
     const btn = $id('btn-settings');
@@ -639,7 +792,18 @@ export function initSettingsDialog() {
     const $sel = $id('dlg-provider');
     if (!$sel) return;
     vaultSet('dlgProvider', $sel.value);
+    if (providerAccountMode) {
+      if ($dlgAccountFields) $dlgAccountFields.hidden = false;
+      if ($id('dlg-save-provider')) $id('dlg-save-provider').hidden = false;
+    }
     renderDlgProviderFields();
+  });
+  on($id('dlg-provider-add'), 'click', () => {
+    providerAccountMode = true;
+    if ($dlgAccountFields) $dlgAccountFields.hidden = false;
+    if ($id('dlg-save-provider')) $id('dlg-save-provider').hidden = false;
+    renderDlgProviderFields();
+    $dlgAccountName?.focus();
   });
 
   on($dlgToggle, 'click', () => {

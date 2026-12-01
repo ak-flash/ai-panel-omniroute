@@ -29,6 +29,30 @@ export const COMBO_PATH = id => '/api/combos/' + encodeURIComponent(id);
 export const CALL_LOGS_PATH = '/api/usage/call-logs';
 export const CALL_LOGS_URL = limit => CALL_LOGS_PATH + '?limit=' + encodeURIComponent(limit);
 
+/** Multi-account provider credentials API. Secrets are never returned by the server. */
+export async function listProviderAccounts() {
+  const response = await fetch('/api/accounts');
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.message || data.error || 'HTTP ' + response.status);
+  return data;
+}
+
+export async function createProviderAccount(name, credentials) {
+  const response = await fetch('/api/accounts', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ account_name: name, credentials }),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error(data.message || data.error || 'HTTP ' + response.status);
+    error.status = response.status;
+    error.code = data.error || data.code;
+    throw error;
+  }
+  return data;
+}
+
 /**
  * Запрос к API активного провайдера (resource: 'usage' | 'models').
  * Ключ: явный (проверка в настройках) → ключ этого провайдера из

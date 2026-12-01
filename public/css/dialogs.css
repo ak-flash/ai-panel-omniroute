@@ -110,6 +110,41 @@ dialog::backdrop {
   color: var(--text-faint);
 }
 
+.dlg-provider-toolbar {
+  justify-content: space-between;
+  align-items: center;
+}
+
+.dlg-provider-table-wrap {
+  max-height: 190px;
+  overflow-y: auto;
+}
+
+.dlg-provider-table th,
+.dlg-provider-table td {
+  padding: 8px 10px;
+}
+
+.dlg-provider-table td:last-child {
+  color: var(--ok);
+  font-size: var(--fs-xs);
+}
+
+.dlg-provider-add-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.dlg-provider-add-row label {
+  margin: 0;
+  flex: 1;
+}
+
+.dlg-provider-add-row .select {
+  flex: 1;
+}
+
 .dlg-card .input-group input,
 .dlg-card input[type='text'],
 .dlg-card input[type='password'],
@@ -333,6 +368,21 @@ dialog::backdrop {
   min-height: 20px;
   color: var(--text-muted);
   white-space: pre-line;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.dlg-result .ico-inline,
+.dlg-result .ico-inline svg,
+.dlg-result > svg.ico-status {
+  width: 16px;
+  height: 16px;
+  min-width: 16px;
+  min-height: 16px;
+  flex: 0 0 16px;
+  display: inline-block;
+  vertical-align: text-bottom;
 }
 
 .dlg-result.ok {

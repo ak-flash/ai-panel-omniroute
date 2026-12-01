@@ -39,7 +39,13 @@ async function handleProxy(
   const target = upstream + suffix;
   /** @type {Record<string, string | string[]>} */
   const fwdHeaders = {};
-  for (const name of ['authorization', 'x-api-key', 'content-type', 'accept']) {
+  for (const name of [
+    'authorization',
+    'x-api-key',
+    'x-agentrouter-user-id',
+    'content-type',
+    'accept',
+  ]) {
     if (req.headers[name]) fwdHeaders[name] = req.headers[name];
   }
   const controller = new AbortController();
