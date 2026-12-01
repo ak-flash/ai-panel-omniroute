@@ -54,6 +54,25 @@
   flex-wrap: wrap;
 }
 
+/* Кнопка проверки модели — та же, что в списке «Маршруты». */
+.models-check-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-inline-start: 8px;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.models-check-wrap .combo-test-btn {
+  vertical-align: middle;
+}
+
+.models-check-wrap .combo-test-badge {
+  display: inline-block;
+  vertical-align: middle;
+}
+
 .models-status {
   color: var(--text-faint);
   font-size: var(--fs-sm);

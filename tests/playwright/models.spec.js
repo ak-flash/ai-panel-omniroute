@@ -10,7 +10,16 @@ import { test, expect } from '@playwright/test';
 import { configResponse, XKIRO_MODELS, mockCodingRatings, waitForBoot } from './mock-api.js';
 
 /** Готовая страница моделей с мокнутым каталогом. */
-async function openModels(page, models = XKIRO_MODELS) {
+async function openModels(page, models = XKIRO_MODELS, omniResponse = null) {
+  if (omniResponse) {
+    await page.route('**/omniroute/v1/chat/completions', route =>
+      route.fulfill({
+        status: omniResponse.status ?? 200,
+        contentType: 'application/json',
+        body: JSON.stringify(omniResponse.body),
+      })
+    );
+  }
   await page.route('**/api/config', route =>
     route.fulfill({
       status: 200,
@@ -27,6 +36,53 @@ async function openModels(page, models = XKIRO_MODELS) {
 }
 
 test.describe('Страница «Модели»', () => {
+  test('проверка модели отправляет POST и показывает задержку', async ({ page }) => {
+    const requests = [];
+    await page.route('**/omniroute/v1/chat/completions', route => {
+      requests.push(route.request().postDataJSON());
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        headers: { 'X-OmniRoute-Latency-Ms': '37' },
+        body: JSON.stringify({ choices: [{ message: { content: 'pong' } }] }),
+      });
+    });
+    await openModels(page);
+    const row = page.locator('#models-body tr').filter({
+      has: page.getByText('GPT-4o', { exact: true }),
+    });
+    await row.getByRole('button', { name: 'Проверить модель gpt-4o' }).click();
+    await expect.poll(() => requests.length).toBe(1);
+    expect(requests[0].model).toBe('xkiro/gpt-4o');
+    await expect(row.locator('.combo-test-ok')).toHaveText('37 мс');
+  });
+
+  test('ошибка проверки оставляет кнопку для повторной попытки', async ({ page }) => {
+    await page.route('**/omniroute/v1/chat/completions', route =>
+      route.fulfill({
+        status: 500,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: { message: 'provider unavailable' } }),
+      })
+    );
+    await openModels(page);
+    const row = page.locator('#models-body tr').filter({
+      has: page.getByText('GPT-4o', { exact: true }),
+    });
+    const check = row.getByRole('button', { name: 'Проверить модель gpt-4o' });
+    await check.click();
+    await expect(check).toHaveClass(/combo-test-err/);
+    await expect(check).toBeEnabled();
+  });
+
+  test('селект показывает только настроенных и включённых провайдеров', async ({ page }) => {
+    await openModels(page);
+    const select = page.locator('#models-provider');
+    await expect(select.locator('option')).toHaveCount(2);
+    await expect(select).toHaveValue('xkiro');
+    await expect(select.locator('option')).toHaveText(['xKiro', 'OpenRouter']);
+  });
+
   test('каталог отрисован: строки, тариф, цены, «—» вместо нуля', async ({ page }) => {
     await openModels(page);
     const rows = page.locator('#models-body tr');
@@ -135,7 +191,7 @@ test.describe('Страница «Модели»', () => {
   test('селект провайдера показывает список провайдеров из конфигурации', async ({ page }) => {
     await openModels(page);
     const select = page.locator('#models-provider');
-    await expect(select.locator('option')).toHaveCount(3);
+    await expect(select.locator('option')).toHaveCount(2);
     await expect(select).toHaveValue('xkiro');
     await expect(page.locator('#models-provider-name')).toHaveText('xKiro');
   });

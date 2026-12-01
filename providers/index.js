@@ -15,6 +15,7 @@ const { createAgentRouterProvider } = require('./agentrouter');
 const { createOpenRouterProvider } = require('./openrouter');
 const { createSeloraProvider } = require('./selora');
 const { createExperientialProvider } = require('./experiential');
+const { createTokenHarborProvider } = require('./tokenharbor');
 
 const FACTORIES = {
   xkiro: createXKiroProvider,
@@ -22,6 +23,7 @@ const FACTORIES = {
   openrouter: createOpenRouterProvider,
   selora: createSeloraProvider,
   experiential: createExperientialProvider,
+  tokenharbor: createTokenHarborProvider,
 };
 
 /**

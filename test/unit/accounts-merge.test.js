@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 
 const { PROVIDER_IDS } = require('../../src/store/accounts');
 
-test('PROVIDER_IDS содержит 6 ожидаемых провайдеров', () => {
+test('PROVIDER_IDS содержит ожидаемых провайдеров', () => {
   assert.deepEqual(PROVIDER_IDS.sort(), [
     'agentrouter',
     'antigravity',
@@ -16,6 +16,7 @@ test('PROVIDER_IDS содержит 6 ожидаемых провайдеров'
     'omniroute',
     'openrouter',
     'selora',
+    'tokenharbor',
     'xkiro',
   ]);
 });

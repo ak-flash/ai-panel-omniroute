@@ -50,6 +50,7 @@ let $dlg,
   $dlgOrKey,
   $dlgSeloraKey,
   $dlgExperientialKey,
+  $dlgTokenHarborKey,
   $dlgArUser,
   $dlgArReleases,
   $dlgToggle,
@@ -146,12 +147,14 @@ function renderDlgProviderFields() {
   const $or = $id('dlg-openrouter-fields');
   const $selora = $id('dlg-selora-fields');
   const $experiential = $id('dlg-experiential-fields');
+  const $tokenharbor = $id('dlg-tokenharbor-fields');
   const $ag = $id('dlg-ag-fields');
   if ($xkiro) $xkiro.hidden = v !== 'xkiro';
   if ($ar) $ar.hidden = v !== 'agentrouter';
   if ($or) $or.hidden = v !== 'openrouter';
   if ($selora) $selora.hidden = v !== 'selora';
   if ($experiential) $experiential.hidden = v !== 'experiential';
+  if ($tokenharbor) $tokenharbor.hidden = v !== 'tokenharbor';
   if ($ag) $ag.hidden = v !== 'antigravity';
   // У Antigravity в диалоге нет ключа: токен задаётся входом через Google,
   // поэтому «Проверить и сохранить» и «Удалить ключ» здесь не показываем
@@ -393,10 +396,12 @@ async function saveProviderSettings() {
   const orCandidate = $dlgOrKey ? $dlgOrKey.value.trim() : '';
   const seloraCandidate = $dlgSeloraKey ? $dlgSeloraKey.value.trim() : '';
   const experientialCandidate = $dlgExperientialKey ? $dlgExperientialKey.value.trim() : '';
+  const tokenharborCandidate = $dlgTokenHarborKey ? $dlgTokenHarborKey.value.trim() : '';
   if (xkiroCandidate) entries.xkiroKey = xkiroCandidate;
   if (arCandidate) entries.agentrouterKey = arCandidate;
   if (orCandidate) entries.openrouterKey = orCandidate;
   if (seloraCandidate) entries.seloraKey = seloraCandidate;
+  if (tokenharborCandidate) entries.tokenharborKey = tokenharborCandidate;
   if (experientialCandidate) entries.experientialKey = experientialCandidate;
 
   const $res = $id('dlg-result-provider');
@@ -569,6 +574,7 @@ const PROVIDER_KEY_FIELD = {
   openrouter: 'openrouterKey',
   selora: 'seloraKey',
   experiential: 'experientialKey',
+  tokenharbor: 'tokenharborKey',
 };
 
 const PROVIDER_LABEL = {
@@ -577,6 +583,7 @@ const PROVIDER_LABEL = {
   openrouter: 'OpenRouter',
   selora: 'Selora',
   experiential: 'Experiential Labs',
+  tokenharbor: 'Token Harbor',
 };
 
 async function removeDialogKey() {
@@ -604,6 +611,7 @@ export function initSettingsDialog() {
   $dlgOrKey = $id('dlg-openrouter-key');
   $dlgSeloraKey = $id('dlg-selora-key');
   $dlgExperientialKey = $id('dlg-experiential-key');
+  $dlgTokenHarborKey = $id('dlg-tokenharbor-key');
   $dlgArUser = $id('dlg-agentrouter-user');
   $dlgArReleases = $id('dlg-agentrouter-releases');
   $dlgToggle = $id('dlg-toggle');
@@ -611,6 +619,9 @@ export function initSettingsDialog() {
   $dlgOrToggle = $id('dlg-openrouter-toggle');
   $dlgSeloraToggle = $id('dlg-selora-toggle');
   $dlgExperientialToggle = $id('dlg-experiential-toggle');
+  on($id('dlg-tokenharbor-toggle'), 'click', () => {
+    if ($dlgTokenHarborKey) $dlgTokenHarborKey.type = $dlgTokenHarborKey.type === 'password' ? 'text' : 'password';
+  });
   $dlgRemove = $id('dlg-remove');
   if (!$dlg) return; // диалог есть на всех страницах, но проверимся
 

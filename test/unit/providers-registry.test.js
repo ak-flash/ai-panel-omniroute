@@ -7,12 +7,12 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { loadProviders } = require('../../providers');
 
-test('вшитый список: xKiro, AgentRouter, OpenRouter, Selora, Experiential Labs', () => {
+test('вшитый список провайдеров', () => {
   const list = loadProviders();
-  assert.equal(list.length, 5);
+  assert.equal(list.length, 6);
 
   // xKiro — первый, активный по умолчанию
-  const [xkiro, agentrouter, openrouter, selora, experiential] = list;
+  const [xkiro, agentrouter, openrouter, selora, experiential, tokenharbor] = list;
   assert.equal(xkiro.id, 'xkiro');
   assert.equal(xkiro.name, 'xKiro');
   assert.equal(xkiro.upstream, 'https://api.xkiro.com');
@@ -46,6 +46,10 @@ test('вшитый список: xKiro, AgentRouter, OpenRouter, Selora, Experie
   assert.equal(experiential.site, 'https://platform.experientiallabs.ai/overview');
   assert.equal(experiential.apiKey, '');
   assert.equal(experiential.authScheme, 'authorization');
+  assert.equal(tokenharbor.id, 'tokenharbor');
+  assert.equal(tokenharbor.name, 'Token Harbor');
+  assert.equal(tokenharbor.upstream, 'https://tokenharbor.ai');
+  assert.equal(tokenharbor.authScheme, 'authorization');
 });
 
 test('каждый адаптер в debug-режиме работает с логгером без методов (регрессия log.info)', async () => {

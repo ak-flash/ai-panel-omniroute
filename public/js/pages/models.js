@@ -20,6 +20,8 @@ import {
 } from '../coding-rating.js';
 import { loadComboList, comboTargets } from '../combos.js';
 import { showToast } from '../toast.js';
+import { createComboModelCheck } from '../combo-model-check.js';
+import { testComboModel } from '../combo-test.js';
 
 // Статичные элементы страницы — доступны на момент eval модуля
 const $setup = $id('setup');
@@ -40,6 +42,24 @@ const $codingSourceStatus = $id('coding-source-status');
 let comboMarks = { src: null, map: new Map() };
 let modelsLoading = false;
 
+// Проверка модели использует тот же короткий запрос, что и страница
+// «Маршруты». Для каталога добавляем префикс провайдера: OmniRoute
+// принимает модель в формате provider/model.
+const modelCheck = createComboModelCheck({
+  onUpdate: () => filterModels(),
+  notify: showToast,
+  testModel: testComboModel,
+  modelIdOf: target => {
+    const providerId = session.modelsProvider ? session.modelsProvider.id : '';
+    const modelId = String(target && target.modelId ? target.modelId : '');
+    return modelId.includes('/') || !providerId ? modelId : providerId + '/' + modelId;
+  },
+});
+
+function modelCheckKey(model) {
+  return String((session.modelsProvider && session.modelsProvider.id) || '') + ':' + model.id;
+}
+
 function isModelInCombo(model) {
   const targets = session.comboTargetIds;
   const provider = session.modelsProvider;
@@ -47,13 +67,18 @@ function isModelInCombo(model) {
   if (comboMarks.src !== targets) comboMarks = { src: targets, map: new Map() };
   let hit = comboMarks.map.get(model.id);
   if (hit === undefined) {
-    const providerNames = new Set([String(provider.id || ''), String(provider.name || '')]
-      .map(value => value.toLowerCase()).filter(Boolean));
+    const providerNames = new Set(
+      [String(provider.id || ''), String(provider.name || '')]
+        .map(value => value.toLowerCase())
+        .filter(Boolean)
+    );
     hit = targets.some(target => {
       const raw = target && target._raw;
-      const targetProvider = String(raw && (raw.providerId || raw.provider) || '').toLowerCase();
-      const modelId = String(target && (target.modelId || target.key || target.display) || '');
-      const modelProvider = modelId.includes('/') ? modelId.slice(0, modelId.indexOf('/')).toLowerCase() : '';
+      const targetProvider = String((raw && (raw.providerId || raw.provider)) || '').toLowerCase();
+      const modelId = String((target && (target.modelId || target.key || target.display)) || '');
+      const modelProvider = modelId.includes('/')
+        ? modelId.slice(0, modelId.indexOf('/')).toLowerCase()
+        : '';
       if (targetProvider && !providerNames.has(targetProvider)) return false;
       if (!targetProvider && modelProvider && !providerNames.has(modelProvider)) return false;
       return Boolean(matchModel([model], modelId));
@@ -217,6 +242,49 @@ function copyModelBtn(model) {
   return btn;
 }
 
+function modelCheckCell(model) {
+  const wrap = document.createElement('span');
+  wrap.className = 'models-check-wrap';
+  const key = modelCheckKey(model);
+  const state = modelCheck.get(key);
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'btn-icon combo-test-btn';
+  btn.setAttribute('aria-label', 'Проверить модель ' + model.id);
+  btn.title = 'Проверить модель тестовым запросом';
+  if (state && state.state === 'loading') {
+    btn.classList.add('combo-test-btn-hidden');
+    btn.tabIndex = -1;
+    btn.disabled = true;
+  } else if (state && state.state === 'err') {
+    setIcon(btn, 'x-circle');
+    btn.classList.add('combo-test-err');
+    btn.title = (state.detail || 'Модель не ответила') + ' — проверить снова';
+    btn.addEventListener('click', () => modelCheck.run({ modelId: model.id }, key));
+  } else {
+    setIcon(btn, 'check-circle');
+    if (state && state.state === 'ok') {
+      btn.title = 'Модель ответила за ' + state.ms + ' мс — проверить снова';
+    }
+    btn.addEventListener('click', () => modelCheck.run({ modelId: model.id }, key));
+  }
+  wrap.appendChild(btn);
+  if (state && state.state === 'loading') {
+    const loading = document.createElement('span');
+    loading.className = 'badge combo-test-badge combo-test-loading';
+    loading.textContent = 'проверяю…';
+    loading.title = 'Идёт проверка модели…';
+    wrap.appendChild(loading);
+  } else if (state && state.state === 'ok') {
+    const ms = document.createElement('span');
+    ms.className = 'combo-test-ms num combo-test-ok';
+    ms.textContent = state.ms + ' мс';
+    ms.title = 'Модель ответила за ' + state.ms + ' мс';
+    wrap.appendChild(ms);
+  }
+  return wrap;
+}
+
 function modelRow(model) {
   const tr = document.createElement('tr');
   if (isModelInCombo(model)) tr.classList.add('in-combo');
@@ -231,6 +299,8 @@ function modelRow(model) {
     b.style.marginLeft = '8px';
     tdId.appendChild(b);
   }
+
+  tdId.appendChild(modelCheckCell(model));
 
   const tdCode = codingCell(model);
 
@@ -332,21 +402,39 @@ function renderModels(data) {
  * Селект провайдеров на странице «Модели»: каталог загружается
  * для выбранного провайдера (выбор сохраняется в хранилище).
  */
+function isModelsProviderAvailable(provider) {
+  return Boolean(
+    provider && provider.enabled !== false && (provider.hasKey || keyForProvider(provider.id))
+  );
+}
+
+function modelsProviders() {
+  const configured = session.providers.filter(isModelsProviderAvailable);
+  if (configured.length) return configured;
+  return isModelsProviderAvailable(session.activeProvider) ? [session.activeProvider] : [];
+}
+
 function renderModelsProviders() {
   if (!$modelsProvider) return;
-  const list = session.providers.length ? session.providers : [session.activeProvider];
+  const list = modelsProviders();
   const selectedId = session.modelsProvider ? session.modelsProvider.id : '';
+  if (!list.some(p => p.id === selectedId)) {
+    session.modelsProvider = list[0] || null;
+  }
+  const activeId = session.modelsProvider ? session.modelsProvider.id : '';
   $modelsProvider.replaceChildren();
   for (const p of list) {
     const opt = document.createElement('option');
     opt.value = p.id;
     opt.textContent = p.name || p.id;
-    opt.selected = p.id === selectedId;
+    opt.selected = p.id === activeId;
     $modelsProvider.appendChild(opt);
   }
   const name = session.modelsProvider
     ? session.modelsProvider.name || session.modelsProvider.id
-    : '';
+    : list.length
+      ? list[0].name || list[0].id
+      : '';
   if ($modelsProviderName) $modelsProviderName.textContent = name;
   if ($setupProviderName) $setupProviderName.textContent = name;
   const $setupKey = $id('setup-key');
@@ -393,7 +481,11 @@ async function loadModelsComboMarks() {
       }
     }
     session.comboTargetIds = targets;
-    console.debug('[Combo] marks', targets.length, targets.slice(0, 3).map(t => t.modelId));
+    console.debug(
+      '[Combo] marks',
+      targets.length,
+      targets.slice(0, 3).map(t => t.modelId)
+    );
     if (session.models) filterModels();
   } catch (e) {
     console.warn('[Combo] loadModelsComboMarks failed', e);
@@ -405,6 +497,17 @@ export async function init() {
   updateCodingSourceStatus();
   // грузим онлайн-рейтинг параллельно — не блокирует каталог
   loadCodingRatings();
+  if (!session.modelsProvider) {
+    if ($modelsBody) $modelsBody.replaceChildren();
+    if ($modelsStatus) {
+      $modelsStatus.hidden = false;
+      $modelsStatus.textContent = 'Нет настроенных провайдеров моделей.';
+      $modelsStatus.className = 'models-status is-empty';
+    }
+    if ($setup) $setup.hidden = true;
+    setStatus('idle', 'Нет провайдера');
+    return;
+  }
   if (!keyForProvider(session.modelsProvider.id) && !session.modelsProvider.hasKey) {
     session.models = [];
     if ($modelsBody) $modelsBody.replaceChildren();
@@ -448,7 +551,7 @@ on($setupForm, 'submit', e => {
 
 on($modelsProvider, 'change', () => {
   const id = $modelsProvider.value;
-  session.modelsProvider = session.providers.find(p => p.id === id) || session.activeProvider;
+  session.modelsProvider = modelsProviders().find(p => p.id === id) || session.modelsProvider;
   vaultSet('modelsProvider', session.modelsProvider.id);
   rebootPage();
 });

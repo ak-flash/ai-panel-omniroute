@@ -97,6 +97,7 @@ const _DIALOG_HTML = `<dialog id="dlg" aria-labelledby="dlg-title">
         <option value="openrouter">OpenRouter</option>
         <option value="selora">Selora</option>
         <option value="experiential">Experiential Labs</option>
+        <option value="tokenharbor">Token Harbor</option>
         <option value="antigravity">Antigravity</option>
       </select>
       <!-- Поля ключа xKiro -->
@@ -147,6 +148,15 @@ const _DIALOG_HTML = `<dialog id="dlg" aria-labelledby="dlg-title">
           каталога моделей, и для «Обновить рейтинг» на странице Модели
           (Artificial Analysis Coding Index).
         </p>
+      </div>
+      <!-- Поля Token Harbor -->
+      <div id="dlg-tokenharbor-fields" hidden>
+        <label for="dlg-tokenharbor-key">API-ключ</label>
+        <div class="input-group">
+          <input type="password" id="dlg-tokenharbor-key" placeholder="th-…" autocomplete="off">
+          <button type="button" id="dlg-tokenharbor-toggle" class="btn btn-ghost" aria-label="Показать/скрыть ключ">${icon('eye')}</button>
+        </div>
+        <p class="hint">tokenharbor.ai → API keys. Ключ используется для каталога моделей и квоты.</p>
       </div>
       <!-- Поля Selora: ключ шлюза selora.lol -->
       <div id="dlg-selora-fields" hidden>

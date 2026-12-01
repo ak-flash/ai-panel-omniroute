@@ -213,6 +213,12 @@ export function getExperientialKey() {
 export function setExperientialKey(k) {
   vaultSet('experientialKey', k);
 }
+export function getTokenHarborKey() {
+  return vaultGet('tokenharborKey') || '';
+}
+export function setTokenHarborKey(k) {
+  vaultSet('tokenharborKey', k);
+}
 
 // Сохранить ключ произвольного вшитого провайдера (экран «Нужен ключ»)
 export function setProviderKey(id, key) {
@@ -220,6 +226,7 @@ export function setProviderKey(id, key) {
   if (id === 'agentrouter') return vaultSet('agentrouterKey', key);
   if (id === 'selora') return vaultSet('seloraKey', key);
   if (id === 'experiential') return vaultSet('experientialKey', key);
+  if (id === 'tokenharbor') return vaultSet('tokenharborKey', key);
   return vaultSet('xkiroKey', key);
 }
 
@@ -231,6 +238,7 @@ export function keyForProvider(id) {
   if (id === 'openrouter') return getOpenRouterKey();
   if (id === 'selora') return getSeloraKey();
   if (id === 'experiential') return getExperientialKey();
+  if (id === 'tokenharbor') return getTokenHarborKey();
   return '';
 }
 

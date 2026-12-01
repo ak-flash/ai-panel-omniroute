@@ -96,6 +96,16 @@ const DESCRIPTORS = {
     authScheme: 'authorization',
     capabilities: { windows: false, models: true, balance: true },
   },
+  tokenharbor: {
+    id: 'tokenharbor',
+    name: 'Token Harbor',
+    site: 'https://tokenharbor.ai',
+    storeKey: 'tokenharborKey',
+    credentials: [{ field: 'api_key', storeKey: 'tokenharborKey' }],
+    apiKeyHeader: true,
+    authScheme: 'authorization',
+    capabilities: { windows: true, models: true, balance: false },
+  },
 
   // Служебные провайдеры: у них нет публичного API-адаптера, но есть
   // учётные данные в том же хранилище.

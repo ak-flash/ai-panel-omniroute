@@ -76,6 +76,18 @@ export const PROVIDER_KEY_CHECKS = {
     planPrefix: ' · ',
     hint401: null,
   },
+  tokenharbor: {
+    label: 'Token Harbor',
+    noun: 'ключ',
+    nounGenitive: 'ключа',
+    hasKeyFlag: 'hasTokenharborKey',
+    logTag: '[Token Harbor]',
+    requestProvider: null,
+    usesUserId: false,
+    showsBalance: false,
+    planPrefix: ' · план: ',
+    hint401: ' — проверьте ключ',
+  },
   experiential: {
     label: 'Experiential Labs',
     noun: 'ключ',

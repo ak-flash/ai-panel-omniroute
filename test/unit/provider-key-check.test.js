@@ -21,6 +21,7 @@ test('таблица покрывает всех провайдеров с пр�
     'experiential',
     'openrouter',
     'selora',
+    'tokenharbor',
     'xkiro',
   ]);
 });
