@@ -89,12 +89,6 @@ const DLG_TABS = [
     result: 'dlg-result-notifications',
     save: 'dlg-save-notifications',
   },
-  {
-    tab: 'dlg-tab-aliases',
-    panel: 'dlg-panel-aliases',
-    result: 'dlg-result-aliases',
-    save: 'dlg-save-aliases',
-  },
 ];
 
 // Переключение таба по паттерну ARIA tabs: aria-selected, hidden-панели,
@@ -853,6 +847,13 @@ export function initSettingsDialog() {
 
   on($id('btn-settings'), 'click', openDialog);
 
+  on($id('dlg-open-aliases'), 'click', () => {
+    const editor = $id('dlg-aliases-editor');
+    if (!editor) return;
+    renderAliasRows();
+    editor.showModal();
+  });
+  on($id('dlg-aliases-close'), 'click', () => $id('dlg-aliases-editor')?.close());
   on($id('dlg-alias-add'), 'click', addAliasRow);
 
   // Переключение полей провайдера в настройках
@@ -923,6 +924,7 @@ export function initSettingsDialog() {
     on($id(t.tab), 'click', () => selectDlgTab(t.tab));
   }
   on($dlg.querySelector('.dlg-tabs'), 'keydown', onDlgTabsKeydown);
+  on($id('dlg-save-aliases'), 'click', saveAliasSettings);
 
   // Enter в поле ввода = «сохранить» текущего раздела, а не закрыть диалог
   on($dlg, 'keydown', e => {

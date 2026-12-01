@@ -79,7 +79,6 @@ const _DIALOG_HTML = `<dialog id="dlg" aria-labelledby="dlg-title">
       <button type="button" class="dlg-tab" id="dlg-tab-provider" role="tab" aria-selected="true" aria-controls="dlg-panel-provider">Провайдер</button>
       <button type="button" class="dlg-tab" id="dlg-tab-omni" role="tab" aria-selected="false" aria-controls="dlg-panel-omni" tabindex="-1">OmniRoute</button>
       <button type="button" class="dlg-tab" id="dlg-tab-notifications" role="tab" aria-selected="false" aria-controls="dlg-panel-notifications" tabindex="-1">Уведомления</button>
-      <button type="button" class="dlg-tab" id="dlg-tab-aliases" role="tab" aria-selected="false" aria-controls="dlg-panel-aliases" tabindex="-1">Имена</button>
     </div>
     <div class="dlg-panel" id="dlg-panel-provider" role="tabpanel" aria-labelledby="dlg-tab-provider" tabindex="0">
     <div class="dlg-card">
@@ -232,6 +231,7 @@ const _DIALOG_HTML = `<dialog id="dlg" aria-labelledby="dlg-title">
       <textarea id="dlg-omni-urls" rows="3" placeholder="http://192.168.1.30:20128&#10;https://omni.example.com" autocomplete="off" spellcheck="false"></textarea>
       <label for="dlg-omni-key">API Key</label>
       <input type="password" id="dlg-omni-key" placeholder="sk-…" autocomplete="off">
+      <button type="button" id="dlg-open-aliases" class="btn btn-ghost">Настроить имена</button>
     </div>
     <div id="dlg-result-omni" class="dlg-result" role="status" hidden></div>
     <div class="dlg-panel-actions">
@@ -301,7 +301,12 @@ const _DIALOG_HTML = `<dialog id="dlg" aria-labelledby="dlg-title">
       <button type="button" id="dlg-save-notifications" class="btn btn-primary">Сохранить</button>
     </div>
     </div>
-    <div class="dlg-panel" id="dlg-panel-aliases" role="tabpanel" aria-labelledby="dlg-tab-aliases" tabindex="0" hidden>
+
+    <dialog id="dlg-aliases-editor" class="dlg-aliases-editor" aria-labelledby="dlg-aliases-title">
+      <div class="dlg-header">
+        <h3 id="dlg-aliases-title">Имена</h3>
+        <button type="button" class="dlg-close" id="dlg-aliases-close" aria-label="Закрыть имена">${icon('x-mark')}</button>
+      </div>
     <div class="dlg-card">
       <div class="dlg-card-head">
         <span class="dlg-card-icon" aria-hidden="true">${icon('tag')}</span>
@@ -319,6 +324,7 @@ const _DIALOG_HTML = `<dialog id="dlg" aria-labelledby="dlg-title">
       <button type="button" id="dlg-save-aliases" class="btn btn-primary">Сохранить</button>
     </div>
     </div>
+    </dialog>
   </form>
 </dialog>`;
 
