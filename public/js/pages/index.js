@@ -84,7 +84,8 @@ let deadlineShort = null;
 let deadlineLong = null;
 let deadlineFree = null;
 let agentRouterUsage = null; // последний ответ /api/providers/agentrouter/usage (для порогов)
-let tokenHarborResetDeadline = null; // мс-дедлайн сброса недельной квоты Token Harbor
+let tokenHarborResetDeadline = null; // мс-дедлайн сброса Pass
+let tokenHarborFreeResetDeadline = null; // мс-дедлайн free-моделей
 
 // Множество id уведомлений, уже показанных в этой сессии — чтобы
 // один и тот же тост не появлялся после каждой кнопки «Обновить».
@@ -500,47 +501,36 @@ function renderTokenHarborCard(data) {
   // Адаптер кладёт недельное окно в windows[]; берём первое kind === 'week'
   const w = Array.isArray(data.windows) ? data.windows.find(x => x && x.kind === 'week') : null;
 
-  // Процент: used_pct из free-tier, иначе считаем из used/limit
-  let usedPct = w && Number.isFinite(w.used_pct) ? Math.max(0, w.used_pct) : null;
-  if (usedPct == null && w && w.limit > 0 && Number.isFinite(w.used)) {
-    usedPct = (w.used / w.limit) * 100;
-  }
-  if (usedPct == null) usedPct = 0;
-  const shownPct = Math.min(100, usedPct);
+  const planPct = w && Number.isFinite(w.plan_used_pct) ? w.plan_used_pct : 0;
+  const freePct = w && Number.isFinite(w.used_pct) ? w.used_pct : 0;
 
-  const $usage = $id('th-usage');
-  if ($usage) {
-    if (w && (Number.isFinite(w.used) || Number.isFinite(w.limit))) {
-      $usage.textContent = compact(Number(w.used) || 0) + ' / ' + compact(Number(w.limit) || 0);
-    } else {
-      $usage.textContent = Math.round(usedPct) + '%';
+  const setPercent = (valueId, barId, progressId, pctId, pct, label) => {
+    const value = $id(valueId);
+    if (value) value.textContent = Math.round(pct) + '% used';
+    const shown = Math.min(100, Math.max(0, pct));
+    const bar = $id(barId);
+    if (bar) {
+      bar.style.width = shown + '%';
+      bar.classList.remove('warn', 'danger');
+      const cls = barClass(shown);
+      if (cls) bar.classList.add(cls);
     }
-  }
+    const progress = $id(progressId);
+    if (progress) {
+      progress.setAttribute('aria-valuenow', String(Math.round(shown)));
+      progress.setAttribute('aria-valuetext', `${label}: ${Math.round(pct)}%`);
+    }
+    const badge = $id(pctId);
+    if (badge) badge.textContent = Math.round(pct) + '%';
+  };
 
-  const bar = $id('th-bar');
-  const progress = $id('th-progress');
-  if (bar) {
-    bar.style.width = shownPct + '%';
-    bar.classList.remove('warn', 'danger');
-    const cls = barClass(shownPct);
-    if (cls) bar.classList.add(cls);
-  }
-  if (progress) {
-    progress.setAttribute('aria-valuenow', String(Math.round(shownPct)));
-    progress.setAttribute(
-      'aria-valuetext',
-      w && Number.isFinite(w.limit)
-        ? `${compact(Number(w.used) || 0)} из ${compact(Number(w.limit) || 0)}`
-        : `${Math.round(usedPct)}% недельной квоты`
-    );
-  }
-
-  const pctEl = $id('th-pct');
-  if (pctEl) pctEl.textContent = Math.round(usedPct) + '%';
+  setPercent('th-plan-usage', 'th-plan-bar', 'th-plan-progress', 'th-plan-pct', planPct, 'Agent Pass');
+  setPercent('th-free-usage', 'th-free-bar', 'th-free-progress', 'th-free-pct', freePct, 'Free model allowance');
 
   // Момент сброса окна: либо resets_in_sec, либо timestamp (ISO/сек/мс).
   // Сохраняем дедлайн, чтобы таймер на странице обновлял «Сброс: …».
   tokenHarborResetDeadline = tokenHarborDeadline(w);
+  tokenHarborFreeResetDeadline = tokenHarborResetDeadline;
   renderTokenHarborReset();
 }
 
@@ -560,14 +550,18 @@ function tokenHarborDeadline(w) {
 }
 
 function renderTokenHarborReset() {
-  const reset = $id('th-reset');
-  if (!reset) return;
-  if (tokenHarborResetDeadline == null) {
-    reset.textContent = '—';
-    return;
-  }
-  const sec = Math.round((tokenHarborResetDeadline - Date.now()) / 1000);
-  reset.textContent = sec > 0 ? dur(sec) : 'обновляется…';
+  const render = (id, deadline) => {
+    const reset = $id(id);
+    if (!reset) return;
+    if (deadline == null) {
+      reset.textContent = '—';
+      return;
+    }
+    const sec = Math.round((deadline - Date.now()) / 1000);
+    reset.textContent = sec > 0 ? dur(sec) : 'обновляется…';
+  };
+  render('th-reset', tokenHarborResetDeadline);
+  render('th-free-reset', tokenHarborFreeResetDeadline);
 }
 
 const loadTokenHarborCard = createWalletCard({

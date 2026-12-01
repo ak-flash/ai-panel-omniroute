@@ -99,125 +99,119 @@ const _DIALOG_HTML = `<dialog id="dlg" aria-labelledby="dlg-title">
       </div>
       <div class="table-wrap dlg-provider-table-wrap">
         <table class="dlg-provider-table">
-          <thead><tr><th>Имя</th><th>Провайдер</th><th>Статус</th></tr></thead>
-          <tbody id="dlg-providers-list"><tr><td colspan="3" class="hint">Загрузка…</td></tr></tbody>
+          <thead><tr><th>Провайдер</th><th>Действие</th></tr></thead>
+          <tbody id="dlg-providers-list"><tr><td colspan="2" class="hint">Загрузка…</td></tr></tbody>
         </table>
       </div>
-      <div class="dlg-provider-add-row">
-        <label for="dlg-provider">Провайдер для добавления</label>
-        <select id="dlg-provider" class="select">
-          <option value="xkiro">xKiro</option>
-          <option value="agentrouter">AgentRouter</option>
-          <option value="openrouter">OpenRouter</option>
-          <option value="selora">Selora</option>
-          <option value="experiential">Experiential Labs</option>
-          <option value="tokenharbor">Token Harbor</option>
-          <option value="antigravity">Antigravity</option>
-        </select>
-      </div>
-      <!-- Поля ключа xKiro -->
-      <div id="dlg-account-fields" hidden>
-        <label for="dlg-account-name">Имя для сопоставления</label>
-        <input type="text" id="dlg-account-name" placeholder="например, work" autocomplete="off" pattern="[a-z0-9_-]{1,32}">
-      </div>
-      <div id="dlg-xkiro-fields">
-        <label for="dlg-key">API-ключ</label>
-        <div class="input-group">
-          <input type="password" id="dlg-key" placeholder="sk-xt-…" autocomplete="off">
-              <button type="button" id="dlg-toggle" class="btn btn-ghost" aria-label="Показать/скрыть ключ">${icon('eye')}</button>
+      <div id="dlg-provider-form" hidden>
+        <div id="dlg-account-fields">
+          <label for="dlg-account-name">Имя для сопоставления</label>
+          <input type="text" id="dlg-account-name" placeholder="например, work" autocomplete="off" pattern="[a-z0-9_-]{1,32}">
         </div>
-      </div>
-      <!-- Поля AgentRouter: access-токен + числовой ID в одной строке -->
-      <div id="dlg-agentrouter-fields" hidden>
-        <div class="dlg-ar-row">
-          <div class="dlg-ar-token">
-            <label for="dlg-agentrouter-key">Access-токен</label>
-            <div class="input-group">
-              <input type="password" id="dlg-agentrouter-key" placeholder="Токен из Security Settings" autocomplete="off">
-              <button type="button" id="dlg-agentrouter-toggle" class="btn btn-ghost" aria-label="Показать/скрыть токен">${icon('eye')}</button>
+        <div id="dlg-provider-add-fields">
+          <label for="dlg-provider">Провайдер</label>
+          <select id="dlg-provider" class="select">
+            <option value="xkiro">xKiro</option>
+            <option value="agentrouter">AgentRouter</option>
+            <option value="openrouter">OpenRouter</option>
+            <option value="selora">Selora</option>
+            <option value="experiential">Experiential Labs</option>
+            <option value="tokenharbor">Token Harbor</option>
+            <option value="antigravity">Antigravity</option>
+          </select>
+        </div>
+        <div id="dlg-xkiro-fields">
+          <label for="dlg-key">API-ключ</label>
+          <div class="input-group">
+            <input type="password" id="dlg-key" placeholder="sk-xt-…" autocomplete="off">
+            <button type="button" id="dlg-toggle" class="btn btn-ghost" aria-label="Показать/скрыть ключ">${icon('eye')}</button>
+          </div>
+        </div>
+        <div id="dlg-agentrouter-fields" hidden>
+          <div class="dlg-ar-row">
+            <div class="dlg-ar-token">
+              <label for="dlg-agentrouter-key">Access-токен</label>
+              <div class="input-group">
+                <input type="password" id="dlg-agentrouter-key" placeholder="Токен из Security Settings" autocomplete="off">
+                <button type="button" id="dlg-agentrouter-toggle" class="btn btn-ghost" aria-label="Показать/скрыть токен">${icon('eye')}</button>
+              </div>
+            </div>
+            <div class="dlg-ar-user">
+              <label for="dlg-agentrouter-user">User ID</label>
+              <input type="text" id="dlg-agentrouter-user" inputmode="numeric" placeholder="49521" autocomplete="off">
             </div>
           </div>
-          <div class="dlg-ar-user">
-            <label for="dlg-agentrouter-user">User ID</label>
-            <input type="text" id="dlg-agentrouter-user" inputmode="numeric" placeholder="49521" autocomplete="off">
+          <p class="hint">
+            agentrouter.org → аватар → Security Settings → System Access Token →
+            Generate; числовой ID — из профиля (New-Api-User).
+            API-ключ (sk-…) не подходит: сайт принимает только access-токен.
+          </p>
+          <div class="dlg-ar-schedule">
+            <label for="dlg-agentrouter-releases">Окна сброса (UTC, через запятую)</label>
+            <input type="text" id="dlg-agentrouter-releases" placeholder="2, 11" autocomplete="off" inputmode="numeric" spellcheck="false" aria-describedby="dlg-agentrouter-releases-hint">
+            <p class="hint" id="dlg-agentrouter-releases-hint">
+              Формат: часы 0–23 через запятую, напр. «2,11».
+            </p>
           </div>
         </div>
-        <p class="hint">
-          agentrouter.org → аватар → Security Settings → System Access Token →
-          Generate; числовой ID — из профиля (New-Api-User).
-          API-ключ (sk-…) не подходит: сайт принимает только access-токен.
-        </p>
-        <div class="dlg-ar-schedule">
-          <label for="dlg-agentrouter-releases">Окна сброса (UTC, через запятую)</label>
-          <input type="text" id="dlg-agentrouter-releases" placeholder="2, 11" autocomplete="off" inputmode="numeric" spellcheck="false" aria-describedby="dlg-agentrouter-releases-hint">
-          <p class="hint" id="dlg-agentrouter-releases-hint">
-            Формат: часы 0–23 через запятую, напр. «2,11».
-          </p>
-        </div>
-      </div>
-      <!-- Поля OpenRouter: один ключ для каталога и рейтинга моделей -->
-      <div id="dlg-openrouter-fields" hidden>
-        <label for="dlg-openrouter-key">API-ключ</label>
-        <div class="input-group">
-          <input type="password" id="dlg-openrouter-key" placeholder="sk-or-…" autocomplete="off">
-          <button type="button" id="dlg-openrouter-toggle" class="btn btn-ghost" aria-label="Показать/скрыть ключ">${icon('eye')}</button>
-        </div>
-        <p class="hint">
-          openrouter.ai → Keys → Create key. Один ключ используется и для
-          каталога моделей, и для «Обновить рейтинг» на странице Модели
-          (Artificial Analysis Coding Index).
-        </p>
-      </div>
-      <!-- Поля Token Harbor -->
-      <div id="dlg-tokenharbor-fields" hidden>
-        <label for="dlg-tokenharbor-key">API-ключ</label>
-        <div class="input-group">
-          <input type="password" id="dlg-tokenharbor-key" placeholder="th-…" autocomplete="off">
-          <button type="button" id="dlg-tokenharbor-toggle" class="btn btn-ghost" aria-label="Показать/скрыть ключ">${icon('eye')}</button>
-        </div>
-        <p class="hint">tokenharbor.ai → API keys. Ключ используется для каталога моделей и квоты.</p>
-      </div>
-      <!-- Поля Selora: ключ шлюза selora.lol -->
-      <div id="dlg-selora-fields" hidden>
-        <label for="dlg-selora-key">API-ключ</label>
-        <div class="input-group">
-          <input type="password" id="dlg-selora-key" placeholder="sk-gw-…" autocomplete="off">
-          <button type="button" id="dlg-selora-toggle" class="btn btn-ghost" aria-label="Показать/скрыть ключ">${icon('eye')}</button>
-        </div>
-        <p class="hint">
-          selora.lol → Console → API Keys → Create key. Один ключ обслуживает
-          и каталог моделей, и статистику: план, баланс и окна расхода
-          (4-часовая сессия / неделя).
-        </p>
-      </div>
-      <!-- Поля Experiential Labs -->
-      <div id="dlg-experiential-fields" hidden>
-        <label for="dlg-experiential-key">API-ключ</label>
-        <div class="input-group">
-          <input type="password" id="dlg-experiential-key" placeholder="sk-…" autocomplete="off">
-          <button type="button" id="dlg-experiential-toggle" class="btn btn-ghost" aria-label="Показать/скрыть ключ">${icon('eye')}</button>
-        </div>
-        <p class="hint">Ключ создаётся в Experiential Labs → API Keys. API совместим с OpenAI.</p>
-      </div>
-      <!-- Поля Antigravity (Google AI Pro): вход через Google + вставка ссылки -->
-      <div id="dlg-ag-fields" hidden>
-        <div class="dlg-ag-login-line">
-          <button type="button" id="dlg-ag-login" class="btn btn-primary">Войти через Google</button>
+        <div id="dlg-openrouter-fields" hidden>
+          <label for="dlg-openrouter-key">API-ключ</label>
+          <div class="input-group">
+            <input type="password" id="dlg-openrouter-key" placeholder="sk-or-…" autocomplete="off">
+            <button type="button" id="dlg-openrouter-toggle" class="btn btn-ghost" aria-label="Показать/скрыть ключ">${icon('eye')}</button>
+          </div>
           <p class="hint">
-            В открывшейся вкладке войдите в аккаунт. Браузер перейдёт на адрес вида
-            <code>http://127.0.0.1:…/callback?code=…</code>.
-            Скопируйте адрес целиком из адресной строки и вставьте ниже.
+            openrouter.ai → Keys → Create key. Один ключ используется и для
+            каталога моделей, и для «Обновить рейтинг» на странице Модели
+            (Artificial Analysis Coding Index).
           </p>
         </div>
-        <label for="dlg-ag-paste">Ссылка после входа</label>
-        <div class="input-group">
-          <input type="text" id="dlg-ag-paste" placeholder="http://127.0.0.1:…/callback?code=…" autocomplete="off">
-          <button type="button" id="dlg-ag-paste-btn" class="btn">Применить</button>
+        <div id="dlg-tokenharbor-fields" hidden>
+          <label for="dlg-tokenharbor-key">API-ключ</label>
+          <div class="input-group">
+            <input type="password" id="dlg-tokenharbor-key" placeholder="th-…" autocomplete="off">
+            <button type="button" id="dlg-tokenharbor-toggle" class="btn btn-ghost" aria-label="Показать/скрыть ключ">${icon('eye')}</button>
+          </div>
+          <p class="hint">tokenharbor.ai → API keys. Ключ используется для каталога моделей и квоты.</p>
         </div>
-        <p class="hint" id="dlg-ag-login-status" aria-live="polite"></p>
-        <p class="hint" id="dlg-ag-exp" hidden></p>
+        <div id="dlg-selora-fields" hidden>
+          <label for="dlg-selora-key">API-ключ</label>
+          <div class="input-group">
+            <input type="password" id="dlg-selora-key" placeholder="sk-gw-…" autocomplete="off">
+            <button type="button" id="dlg-selora-toggle" class="btn btn-ghost" aria-label="Показать/скрыть ключ">${icon('eye')}</button>
+          </div>
+          <p class="hint">
+            selora.lol → Console → API Keys → Create key. Один ключ обслуживает
+            и каталог моделей, и статистику: план, баланс и окна расхода
+            (4-часовая сессия / неделя).
+          </p>
+        </div>
+        <div id="dlg-experiential-fields" hidden>
+          <label for="dlg-experiential-key">API-ключ</label>
+          <div class="input-group">
+            <input type="password" id="dlg-experiential-key" placeholder="sk-…" autocomplete="off">
+            <button type="button" id="dlg-experiential-toggle" class="btn btn-ghost" aria-label="Показать/скрыть ключ">${icon('eye')}</button>
+          </div>
+          <p class="hint">Ключ создаётся в Experiential Labs → API Keys. API совместим с OpenAI.</p>
+        </div>
+        <div id="dlg-ag-fields" hidden>
+          <div class="dlg-ag-login-line">
+            <button type="button" id="dlg-ag-login" class="btn btn-primary">Войти через Google</button>
+            <p class="hint">
+              В открывшейся вкладке войдите в аккаунт. Браузер перейдёт на адрес вида
+              <code>http://127.0.0.1:…/callback?code=…</code>.
+              Скопируйте адрес целиком из адресной строки и вставьте ниже.
+            </p>
+          </div>
+          <label for="dlg-ag-paste">Ссылка после входа</label>
+          <div class="input-group">
+            <input type="text" id="dlg-ag-paste" placeholder="http://127.0.0.1:…/callback?code=…" autocomplete="off">
+            <button type="button" id="dlg-ag-paste-btn" class="btn">Применить</button>
+          </div>
+          <p class="hint" id="dlg-ag-login-status" aria-live="polite"></p>
+          <p class="hint" id="dlg-ag-exp" hidden></p>
+        </div>
       </div>
-    </div>
     <div id="dlg-result-provider" class="dlg-result" role="status" hidden></div>
     <div class="dlg-panel-actions">
       <button type="button" id="dlg-save-provider" class="btn btn-primary">Проверить и сохранить</button>

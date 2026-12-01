@@ -444,25 +444,49 @@
             <article class="stat">
               <div class="stat-top">
                 <span class="stat-head"
-                  ><span class="stat-label">Недельная квота</span>
+                  ><span class="stat-label">Agent Pass</span>
                   <span class="stat-meta">7 дней</span></span
                 >
-                <span class="stat-value num" id="th-usage">—</span>
+                <span class="stat-value num" id="th-plan-usage">—</span>
               </div>
               <div
                 class="bar-track stat-bar"
-                id="th-progress"
+                id="th-plan-progress"
                 role="progressbar"
-                aria-label="Использовано недельной квоты Token Harbor"
+                aria-label="Использовано Agent Pass Token Harbor"
                 aria-valuemin="0"
                 aria-valuemax="100"
                 aria-valuenow="0"
               >
-                <div class="bar-fill" id="th-bar"></div>
+                <div class="bar-fill" id="th-plan-bar"></div>
               </div>
               <div class="stat-sub">
                 <span class="stat-reset">Сброс: <span id="th-reset">—</span></span>
-                <span class="stat-pct" id="th-pct">—</span>
+                <span class="stat-pct" id="th-plan-pct">—</span>
+              </div>
+            </article>
+            <article class="stat">
+              <div class="stat-top">
+                <span class="stat-head"
+                  ><span class="stat-label">Free model allowance</span>
+                  <span class="stat-meta">7 дней</span></span
+                >
+                <span class="stat-value num" id="th-free-usage">—</span>
+              </div>
+              <div
+                class="bar-track stat-bar"
+                id="th-free-progress"
+                role="progressbar"
+                aria-label="Использовано бесплатной квоты Token Harbor"
+                aria-valuemin="0"
+                aria-valuemax="100"
+                aria-valuenow="0"
+              >
+                <div class="bar-fill" id="th-free-bar"></div>
+              </div>
+              <div class="stat-sub">
+                <span class="stat-reset">Сброс: <span id="th-free-reset">—</span></span>
+                <span class="stat-pct" id="th-free-pct">—</span>
               </div>
             </article>
           </div>

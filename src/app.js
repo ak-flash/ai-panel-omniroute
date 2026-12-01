@@ -204,6 +204,10 @@ function createApp({
     activeProvider,
     logger: providerLog,
     debug: providerDebug,
+    getProviderCredential: async providerId => {
+      const st = await getStore();
+      return st.accounts.getActiveCredential(providerId);
+    },
   });
   registerOmnirouteRoutes(router, { getStore, validateUpstreamUrl, logger: appLog });
   registerAntigravityRoutes(router, {

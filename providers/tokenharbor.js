@@ -32,6 +32,7 @@ function createTokenHarborProvider(config = {}) {
     if (result.status !== 200) return result;
     const d = result.data || {};
     const usedPct = Number(d.used_pct);
+    const planUsedPct = Number(d.plan_used_pct);
     const limit = Number(d.limit);
     const used = Number(d.used);
     // Окно недельное (7 дней). Поля ниже в разных версиях API называются
@@ -39,9 +40,14 @@ function createTokenHarborProvider(config = {}) {
     const window = {
       kind: 'week',
       used_pct: Number.isFinite(usedPct) ? usedPct : null,
+      plan_used_pct: Number.isFinite(planUsedPct) ? planUsedPct : null,
       used: Number.isFinite(used) ? used : null,
       limit: Number.isFinite(limit) ? limit : null,
       reset_at: d.reset_at || d.window_reset_at || d.resets_at || null,
+      period_ends_at: d.period_ends_at || null,
+      on_plan: d.on_plan === true,
+      plan_exhausted: d.plan_exhausted === true,
+      exhausted: d.exhausted === true,
       resets_in_sec: (() => {
         const candidates = [d.resets_in_sec, d.reset_in_sec, d.window_resets_in_sec];
         for (const v of candidates) {

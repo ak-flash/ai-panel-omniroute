@@ -356,6 +356,7 @@ function createAccountStore({
       [accountName, providerId]
     );
     if (!rows.length) return null;
+    /** @type {Record<string, string>} */
     const fields = {};
     for (const [credType, enc] of rows) {
       fields[credType] = decryptField(masterKey, enc);
@@ -365,12 +366,22 @@ function createAccountStore({
 
   /**
    * Возвращает credentials для активного аккаунта и заданного провайдера.
-   * Если активного аккаунта нет, но есть credentials у 'default' — отдаёт их.
-   * Иначе возвращает null.
+   * Активный аккаунт задавать не обязательно: если у него нет ключа
+   * этого провайдера, ключ ищется по остальным аккаунтам (последний
+   * обновлённый). Иначе добавление провайдера в другой аккаунт
+   * оставляло его «без ключа» для серверных запросов.
    */
   async function getActiveCredential(providerId) {
     const activeName = (await getActiveAccountName()) || 'default';
-    return resolveCredential(activeName, providerId);
+    const active = resolveCredential(activeName, providerId);
+    if (active && Object.keys(active).length) return active;
+    const rows = select(
+      'SELECT account_name FROM credentials WHERE provider_id = ? ' +
+        'GROUP BY account_name ORDER BY MAX(updated_at) DESC LIMIT 1',
+      [providerId]
+    );
+    if (!rows.length) return active;
+    return resolveCredential(rows[0][0], providerId);
   }
 
   async function setActiveCredentialField(providerId, credentialType, value) {

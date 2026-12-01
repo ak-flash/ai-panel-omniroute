@@ -12,6 +12,17 @@ dialog {
   width: 92vw;
 }
 
+.dlg-provider-editor {
+  padding: 24px 28px;
+  max-width: 560px;
+}
+
+.dlg-provider-editor #dlg-provider-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
 dialog::backdrop {
   background: oklch(0% 0 0 / 0.6);
   backdrop-filter: blur(4px);
@@ -126,8 +137,7 @@ dialog::backdrop {
 }
 
 .dlg-provider-table td:last-child {
-  color: var(--ok);
-  font-size: var(--fs-xs);
+  text-align: right;
 }
 
 .dlg-provider-add-row {

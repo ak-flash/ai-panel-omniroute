@@ -37,6 +37,22 @@ export async function listProviderAccounts() {
   return data;
 }
 
+export async function updateProviderAccount(name, credentials) {
+  const response = await fetch('/api/accounts/' + encodeURIComponent(name), {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ credentials }),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error(data.message || data.error || 'HTTP ' + response.status);
+    error.status = response.status;
+    error.code = data.error || data.code;
+    throw error;
+  }
+  return data;
+}
+
 export async function createProviderAccount(name, credentials) {
   const response = await fetch('/api/accounts', {
     method: 'POST',

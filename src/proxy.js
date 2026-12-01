@@ -17,13 +17,21 @@ const PROXY_TIMEOUT_MS = 30000;
  * @param {import('http').IncomingMessage} req
  * @param {import('http').ServerResponse} res
  * @param {URL} url
- * @param {{ prefix?: string, upstream?: string, logger?: Console, debug?: boolean, body?: Buffer }} [options]
+ * @param {{ prefix?: string, upstream?: string, logger?: Console, debug?: boolean, body?: Buffer, extraHeaders?: Record<string, string>, authScheme?: string }} [options]
  */
 async function handleProxy(
   req,
   res,
   url,
-  { prefix, upstream, logger, debug = false, body: preReadBody } = {}
+  {
+    prefix,
+    upstream,
+    logger,
+    debug = false,
+    body: preReadBody,
+    extraHeaders = {},
+    authScheme = '',
+  } = {}
 ) {
   if (req.method === 'OPTIONS') return sendNoContent(res);
   // Логгер — объект с error/warn/info (файловый логгер) либо console
@@ -47,6 +55,20 @@ async function handleProxy(
     'accept',
   ]) {
     if (req.headers[name]) fwdHeaders[name] = req.headers[name];
+  }
+  // Для прямой проверки браузер передаёт ключ как x-api-key для всех
+  // провайдеров. Перед отправкой приводим его к схеме upstream.
+  if (authScheme === 'authorization' && !fwdHeaders.authorization && fwdHeaders['x-api-key']) {
+    fwdHeaders.authorization = 'Bearer ' + fwdHeaders['x-api-key'];
+    delete fwdHeaders['x-api-key'];
+  } else if (authScheme === 'x-api-key' && !fwdHeaders['x-api-key'] && fwdHeaders.authorization) {
+    fwdHeaders['x-api-key'] = String(fwdHeaders.authorization).replace(/^Bearer\\s+/i, '');
+    delete fwdHeaders.authorization;
+  }
+  // Заголовки от сервера (ключ активного аккаунта) не перетирают
+  // клиентские: явный ключ из запроса важнее сохранённого.
+  for (const [name, value] of Object.entries(extraHeaders)) {
+    if (!fwdHeaders[name]) fwdHeaders[name] = value;
   }
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), PROXY_TIMEOUT_MS);

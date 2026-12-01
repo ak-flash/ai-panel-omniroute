@@ -30,6 +30,7 @@ import {
   pasteGoogleAuth,
   listProviderAccounts,
   createProviderAccount,
+  updateProviderAccount,
   AG_ERROR_MESSAGES,
 } from './api.js';
 import { dur } from './formatters.js';
@@ -51,7 +52,9 @@ let $dlg,
   $dlgKey,
   $dlgAccountName,
   $dlgAccountFields,
+  $dlgProviderAddFields,
   providerAccountMode = false,
+  $dlgProviderFields = null,
   $dlgArKey,
   $dlgOrKey,
   $dlgSeloraKey,
@@ -167,8 +170,11 @@ function renderDlgProviderFields() {
   const noKeyFields = v === 'antigravity';
   const $save = $id('dlg-save-provider');
   const $remove = $id('dlg-remove');
-  if ($save) $save.hidden = noKeyFields;
-  if ($remove) $remove.hidden = noKeyFields || providerAccountMode;
+  // Форма добавления живёт в отдельном окне: в панели настроек остаётся
+  // только таблица сохранённых подключений.
+  if ($dlgProviderFields) $dlgProviderFields.hidden = !providerAccountMode;
+  if ($save) $save.hidden = !providerAccountMode || noKeyFields;
+  if ($remove) $remove.hidden = true;
 }
 
 // Обновляет статусную строку в форме Antigravity по данным сервера
@@ -246,14 +252,64 @@ function renderProviderAccounts(accounts = []) {
       : Object.keys(ACCOUNT_PROVIDER_LABELS).filter(id => account['has' + id.charAt(0).toUpperCase() + id.slice(1)]);
     for (const provider of providers) {
       const row = document.createElement('tr');
-      for (const value of [account.name, ACCOUNT_PROVIDER_LABELS[provider], 'Сохранён']) {
-        const cell = document.createElement('td');
-        cell.textContent = value;
-        row.appendChild(cell);
-      }
+      const providerCell = document.createElement('td');
+      providerCell.textContent = ACCOUNT_PROVIDER_LABELS[provider];
+      const actionCell = document.createElement('td');
+      const edit = document.createElement('button');
+      edit.type = 'button';
+      edit.className = 'btn btn-ghost btn-sm';
+      edit.textContent = 'Редактировать';
+      edit.dataset.account = account.name;
+      edit.dataset.provider = provider;
+      edit.addEventListener('click', () => openProviderEditor(account.name, provider));
+      actionCell.appendChild(edit);
+      row.append(providerCell, actionCell);
       list.appendChild(row);
     }
   }
+}
+
+function ensureProviderEditorDialog() {
+  let editor = $id('dlg-provider-editor');
+  if (editor) return editor;
+  editor = document.createElement('dialog');
+  editor.id = 'dlg-provider-editor';
+  editor.className = 'dlg-provider-editor';
+  editor.setAttribute('aria-labelledby', 'dlg-provider-editor-title');
+  const header = document.createElement('div');
+  header.className = 'dlg-header';
+  const title = document.createElement('h3');
+  title.id = 'dlg-provider-editor-title';
+  title.textContent = 'Добавить провайдера';
+  const close = document.createElement('button');
+  close.type = 'button';
+  close.className = 'dlg-close';
+  close.textContent = '×';
+  close.addEventListener('click', () => editor.close());
+  header.append(title, close);
+  editor.appendChild(header);
+  const form = $id('dlg-provider-form');
+  const result = $id('dlg-result-provider');
+  const actions = $id('dlg-panel-provider')?.querySelector('.dlg-panel-actions');
+  if (form) editor.appendChild(form);
+  if (result) editor.appendChild(result);
+  if (actions) editor.appendChild(actions);
+  document.body.appendChild(editor);
+  return editor;
+}
+
+function openProviderEditor(accountName, providerId) {
+  providerAccountMode = true;
+  const editor = ensureProviderEditorDialog();
+  if (editor && !editor.open) editor.showModal();
+  if ($dlgAccountName) $dlgAccountName.value = accountName;
+  const select = $id('dlg-provider');
+  if (select) select.value = providerId;
+  if ($dlgAccountFields) $dlgAccountFields.hidden = false;
+  if ($dlgProviderAddFields) $dlgProviderAddFields.hidden = false;
+  const save = $id('dlg-save-provider');
+  if (save) save.hidden = false;
+  renderDlgProviderFields();
 }
 
 async function loadProviderAccounts() {
@@ -268,6 +324,8 @@ async function loadProviderAccounts() {
 
 function openDialog() {
   providerAccountMode = false;
+  if ($dlgProviderAddFields) $dlgProviderAddFields.hidden = true;
+  if ($dlgAccountFields) $dlgAccountFields.hidden = true;
   $dlgKey.value = '';
   if ($dlgArKey) $dlgArKey.value = '';
   if ($dlgOrKey) $dlgOrKey.value = '';
@@ -458,7 +516,13 @@ async function saveProviderSettings() {
   }
   if (saveButton) saveButton.disabled = true;
   try {
-    await createProviderAccount(accountName, { [providerId]: storedCredentials });
+    const accountResult = (await listProviderAccounts()).accounts || [];
+    const existingAccount = accountResult.some(account => account.name.toLowerCase() === accountName.toLowerCase());
+    if (existingAccount) {
+      await updateProviderAccount(accountName, { [providerId]: storedCredentials });
+    } else {
+      await createProviderAccount(accountName, { [providerId]: storedCredentials });
+    }
     showToast('Сохранено');
     if ($dlgAccountName) $dlgAccountName.value = '';
     if ($dlgAccountFields) $dlgAccountFields.hidden = true;
@@ -469,7 +533,8 @@ async function saveProviderSettings() {
       // Сохранение уже подтверждено сервером; таблица обновится при следующем открытии.
     }
     showResult(previousLine, false, 'Сохранено.');
-    $dlg.close();
+    const editor = $id('dlg-provider-editor');
+    if (editor && editor.open) editor.close();
   } catch (err) {
     showResult(previousLine, true, 'Сохранить не удалось: ' + (err.message || err));
     showToast('Не удалось сохранить провайдера', { type: 'error' });
@@ -759,6 +824,8 @@ export function initSettingsDialog() {
   $dlgKey = $id('dlg-key');
   $dlgAccountName = $id('dlg-account-name');
   $dlgAccountFields = $id('dlg-account-fields');
+  $dlgProviderAddFields = $id('dlg-provider-add-fields');
+  $dlgProviderFields = $id('dlg-provider-form');
   $dlgArKey = $id('dlg-agentrouter-key');
   $dlgOrKey = $id('dlg-openrouter-key');
   $dlgSeloraKey = $id('dlg-selora-key');
@@ -794,13 +861,17 @@ export function initSettingsDialog() {
     vaultSet('dlgProvider', $sel.value);
     if (providerAccountMode) {
       if ($dlgAccountFields) $dlgAccountFields.hidden = false;
+      if ($dlgProviderAddFields) $dlgProviderAddFields.hidden = false;
       if ($id('dlg-save-provider')) $id('dlg-save-provider').hidden = false;
     }
     renderDlgProviderFields();
   });
   on($id('dlg-provider-add'), 'click', () => {
     providerAccountMode = true;
+    const editor = ensureProviderEditorDialog();
+    if (editor && !editor.open) editor.showModal();
     if ($dlgAccountFields) $dlgAccountFields.hidden = false;
+    if ($dlgProviderAddFields) $dlgProviderAddFields.hidden = false;
     if ($id('dlg-save-provider')) $id('dlg-save-provider').hidden = false;
     renderDlgProviderFields();
     $dlgAccountName?.focus();
