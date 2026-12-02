@@ -5,7 +5,8 @@
 //
 // Один API-ключ OpenRouter обслуживает и каталог моделей, и
 // внешний рейтинг для страницы «Модели» (Artificial Analysis
-// Engineering Index via OpenRouter Benchmarks API): маршрут
+// Engineering Index, для остальных моделей — Intelligence Index,
+// via OpenRouter Benchmarks API): маршрут
 // /api/coding-ratings/refresh берёт ключ этого провайдера из
 // серверного хранилища.
 //
@@ -121,8 +122,7 @@ function createOpenRouterProvider(config = {}) {
         const tc = cd.total_credits != null ? Number(cd.total_credits) : null;
         const tu = cd.total_usage != null ? Number(cd.total_usage) : null;
         if (Number.isFinite(tc) && Number.isFinite(tu)) {
-          balance =
-            Math.round(/** @type {number} */ ((tc) - /** @type {number} */ (tu)) * 100) / 100;
+          balance = Math.round(/** @type {number} */ (tc - /** @type {number} */ (tu)) * 100) / 100;
           used = tu;
         }
       }

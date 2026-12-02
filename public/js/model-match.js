@@ -16,6 +16,39 @@ export function normModelName(s) {
 }
 
 /**
+ * Каноническая форма имени для сопоставления с онлайн-рейтингом.
+ * Artificial Analysis отдаёт слаги с датой и другим написанием
+ * версии, а каталоги провайдеров — свои варианты:
+ *   «anthropic/claude-opus-5.5-20260921»,
+ *   «Claude Opus 5.5 (Max, Default Fallback)»,
+ *   «claude-opus-5-5» → «claudeopus55».
+ * Поэтому убираем уточнения в скобках, все разделители и
+ * восьмизначный суффикс даты.
+ */
+export function canonicalModelName(s) {
+  return String(s || '')
+    .toLowerCase()
+    .replace(/\([^)]*\)/g, '')
+    .replace(/[^a-z0-9]+/g, '')
+    .replace(/\d{8}$/, '');
+}
+
+/**
+ * То же, но без учёта порядка слов: ловит «claude-haiku-4.5»
+ * против «claude-4.5-haiku». Используется как последний шаг
+ * сопоставления, чтобы не путать разные версии моделей.
+ */
+export function sortedModelName(s) {
+  return String(s || '')
+    .toLowerCase()
+    .replace(/\([^)]*\)/g, '')
+    .split(/[^a-z0-9]+/)
+    .filter(t => t && !/^\d{8}$/.test(t))
+    .sort()
+    .join('');
+}
+
+/**
  * Ищет в каталоге models модель по id из combo.
  *
  * id из combo обычно длиннее каталожного: OmniRoute добавляет

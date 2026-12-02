@@ -41,34 +41,36 @@ test('fetchFromOpenRouter разбирает benchmarks и строит ключ
   const calls = [];
   const fetchImpl = async (url, options) => {
     calls.push({ url, options });
+    const engineering = String(url).includes('task_type=engineering');
     return {
       ok: true,
       status: 200,
       json: async () => ({
-        data: [
-          {
-            model_permaslug: 'openai/gpt-4o-mini',
-            display_name: 'GPT-4o mini',
-            engineering_index: 72.4,
-          },
-          {
-            model_permaslug: 'anthropic/claude-3.5',
-            display_name: 'Claude 3.5',
-            engineering_index: 88.6,
-          },
-          { model_permaslug: 'broken/entry', engineering_index: null },
-        ],
+        data: engineering
+          ? [
+              {
+                model_permaslug: 'openai/gpt-4o-mini',
+                display_name: 'GPT-4o mini',
+                engineering_index: 72.4,
+              },
+              {
+                model_permaslug: 'anthropic/claude-3.5',
+                display_name: 'Claude 3.5',
+                engineering_index: 88.6,
+              },
+              { model_permaslug: 'broken/entry', engineering_index: null },
+            ]
+          : [],
         meta: { as_of: '2026-09-01T00:00:00Z', citation: 'AA', source_url: 'https://aa.example' },
       }),
     };
   };
 
   const result = await fetchFromOpenRouter('sk-or-test', { fetch: fetchImpl });
-  assert.equal(calls.length, 1);
+  assert.equal(calls.length, 2, 'запрашиваются Engineering и Intelligence индексы');
   assert.match(calls[0].url, /openrouter\.ai\/api\/v1\/benchmarks/);
   assert.match(calls[0].url, /task_type=engineering/);
   assert.equal(calls[0].options.headers.Authorization, 'Bearer sk-or-test');
-  assert.equal(result.taskType, 'engineering');
   assert.equal(result.indexLabel, 'Engineering Index');
   assert.equal(result.updatedAt, '2026-09-01T00:00:00Z');
   assert.equal(result.ratings['openai/gpt4omini'].score, 72);
@@ -127,6 +129,50 @@ test('fetchFromOpenRouter: пустой Engineering Index → откат на In
   assert.equal(result.indexLabel, 'Intelligence Index');
 });
 
+test('fetchFromOpenRouter: Intelligence Index добирает модели вне Engineering Index', async () => {
+  const fetchImpl = async url => {
+    const engineering = String(url).includes('task_type=engineering');
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        data: engineering
+          ? [{ model_permaslug: 'a/eng', display_name: 'Eng', engineering_index: 70.2 }]
+          : [
+              { model_permaslug: 'a/eng', display_name: 'Eng', intelligence_index: 90 },
+              { model_permaslug: 'a/int', display_name: 'Int', intelligence_index: 44.6 },
+            ],
+      }),
+    };
+  };
+  const result = await fetchFromOpenRouter('k', { fetch: fetchImpl });
+  // Engineering Index приоритетнее для модели, которая есть в обоих индексах.
+  assert.equal(result.ratings['a/eng'].score, 70);
+  assert.match(result.ratings['a/eng'].reasons[0], /Engineering Index/);
+  // Модель, которой нет в Engineering Index, получает оценку из Intelligence.
+  assert.equal(result.ratings['a/int'].score, 45);
+  assert.match(result.ratings['a/int'].reasons[0], /Intelligence Index/);
+  assert.equal(result.indexLabel, 'Engineering Index + Intelligence Index');
+});
+
+test('fetchFromOpenRouter: сбой одного индекса не отменяет второй', async () => {
+  const fetchImpl = async url => {
+    if (String(url).includes('task_type=engineering')) {
+      return { ok: false, status: 429, text: async () => 'rate limited' };
+    }
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        data: [{ model_permaslug: 'a/b', intelligence_index: 50 }],
+      }),
+    };
+  };
+  const result = await fetchFromOpenRouter('k', { fetch: fetchImpl });
+  assert.equal(result.ratings['a/b'].score, 50);
+  assert.equal(result.indexLabel, 'Intelligence Index');
+});
+
 test('рейтинг без кэша на диске — пустой, с пояснением', async () => {
   const service = createCodingRatings({ cachePath: tmpCachePath() });
   const data = await service.getCodingRatings();
@@ -157,7 +203,7 @@ test('refresh сохраняет кэш в файл, следующий get чи
   };
   const service = createCodingRatings({ cachePath, fetch: fetchImpl });
   const fresh = await service.refreshCodingRatings({ apiKey: 'sk-or-x' });
-  assert.equal(calls, 1);
+  assert.equal(calls, 2);
   assert.equal(fresh.ratings['a/b'].tier, 'good');
   assert.ok(fresh.cachedAt);
 
@@ -168,7 +214,7 @@ test('refresh сохраняет кэш в файл, следующий get чи
   const restarted = createCodingRatings({ cachePath, fetch: fetchImpl });
   const data = await restarted.getCodingRatings();
   assert.equal(data.ratings['a/b'].score, 55);
-  assert.equal(calls, 1);
+  assert.equal(calls, 2);
 });
 
 test('повреждённый и устаревший по форме кэш игнорируются', async () => {

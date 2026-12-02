@@ -15,8 +15,10 @@
    Artificial Analysis вывел из эксплуатации Coding Index и
    Agentic Index (OpenRouter возвращает по ним пустой data),
    поэтому берём Engineering Index — ближайший поддерживаемый
-   индекс для кодинга/инженерии. Если он вдруг опустеет,
-   откатываемся на Intelligence Index (в нём кодинг весит 25%).
+   индекс для кодинга/инженерии. Для моделей, которых нет в
+   Engineering Index, подставляем Intelligence Index: покрытие
+   шире, а обе шкалы — 0–100. У каждой оценки в reasons указано,
+   какой индекс использован.
 
    Ключ берётся у провайдера OpenRouter (Настройки → Провайдер →
    OpenRouter): маршрут /api/coding-ratings/refresh достаёт его из
@@ -39,6 +41,9 @@ const DEFAULT_TTL_MS = 24 * 60 * 60 * 1000; // 24ч
  * Поддерживаемые Artificial Analysis индексы в порядке приоритета.
  * `coding`/`agentic` больше не используем: AA их вывел из
  * эксплуатации, OpenRouter отдаёт по ним пустой список.
+ * Сначала собираем Engineering Index, затем добираем модели из
+ * Intelligence Index — тем самым оценки получают и модели, для
+ * которых Engineering Index не считается.
  * @type {ReadonlyArray<{taskType: string, field: string, label: string}>}
  */
 const BENCHMARK_INDEXES = [
@@ -50,7 +55,7 @@ const BENCHMARK_INDEXES = [
 function benchmarkUrl(taskType) {
   return (
     'https://openrouter.ai/api/v1/benchmarks?source=artificial-analysis' +
-    `&task_type=${encodeURIComponent(taskType)}&max_results=100`
+    `&task_type=${encodeURIComponent(taskType)}`
   );
 }
 
@@ -91,13 +96,20 @@ async function fetchBenchmarks(apiKey, taskType, fetchImpl) {
  * @param {{field: string, label: string}} index
  * @param {string} citation
  * @param {string} sourceUrl
+ * @param {Set<string>} skipSlugs — модели, уже получившие оценку из индекса выше
+ * @returns {{ratings: Record<string, any>, covered: Set<string>}}
  */
-function buildRatings(items, index, citation, sourceUrl) {
+function buildRatings(items, index, citation, sourceUrl, skipSlugs) {
   /** @type {Record<string, any>} */
   const ratings = {};
+  /** @type {Set<string>} */
+  const covered = new Set();
   for (const item of items) {
+    const slug = item.model_permaslug ? String(item.model_permaslug) : '';
+    if (slug && skipSlugs.has(slug)) continue;
     const idx = item[index.field];
     if (idx == null || typeof idx !== 'number' || !Number.isFinite(idx)) continue;
+    if (slug) covered.add(slug);
     const score = Math.round(idx);
     const tier = tierFromScore(score);
     const reasons = [`Artificial Analysis ${index.label}: ${score}/100`];
@@ -125,36 +137,75 @@ function buildRatings(items, index, citation, sourceUrl) {
       if (!ratings[k]) ratings[k] = { ...base };
     }
   }
-  return ratings;
+  return { ratings, covered };
 }
 
 /** @param {string} apiKey @param {{fetch?: typeof fetch}} [options] */
 async function fetchFromOpenRouter(apiKey, { fetch: fetchImpl = fetch } = {}) {
+  /** @type {Record<string, any>} */
+  const ratings = {};
+  /** @type {Set<string>} */
+  const covered = new Set();
+  /** @type {string[]} */
+  const usedIndexes = [];
+  /** @type {Error[]} */
+  const errors = [];
+  /** @type {any} */
+  let meta = null;
+  let updatedAt = null;
+  let citation = '';
+  let sourceUrl = '';
+
   for (const index of BENCHMARK_INDEXES) {
-    const json = await fetchBenchmarks(apiKey, index.taskType, fetchImpl);
+    let json;
+    try {
+      json = await fetchBenchmarks(apiKey, index.taskType, fetchImpl);
+    } catch (err) {
+      // Один индекс может быть недоступен — второй всё равно попробуем.
+      errors.push(/** @type {Error} */ (err));
+      continue;
+    }
     const items = Array.isArray(json.data) ? json.data : [];
-    const asOf = json.meta && json.meta.as_of ? json.meta.as_of : new Date().toISOString();
-    const citation =
-      json.meta && json.meta.citation ? json.meta.citation : 'Artificial Analysis via OpenRouter';
-    const sourceUrl =
-      json.meta && json.meta.source_url ? json.meta.source_url : 'https://artificialanalysis.ai';
-    const ratings = buildRatings(items, index, citation, sourceUrl);
-    if (!Object.keys(ratings).length) continue;
-    return {
-      updatedAt: asOf,
-      source: 'artificial-analysis via openrouter',
-      sourceUrl,
-      citation,
-      ratings,
-      meta: json.meta || null,
-      taskType: index.taskType,
-      indexLabel: index.label,
-    };
+    const indexMeta = json.meta || {};
+    const indexCitation = indexMeta.citation || 'Artificial Analysis via OpenRouter';
+    const indexSourceUrl = indexMeta.source_url || 'https://artificialanalysis.ai';
+    const indexAsOf = indexMeta.as_of || new Date().toISOString();
+    const built = buildRatings(items, index, indexCitation, indexSourceUrl, covered);
+    for (const [k, v] of Object.entries(built.ratings)) {
+      // Engineering Index добавлен первым, поэтому его оценки не перетираются.
+      if (!ratings[k]) ratings[k] = v;
+    }
+    for (const slug of built.covered) covered.add(slug);
+    if (built.covered.size) {
+      usedIndexes.push(index.label);
+      if (!meta) {
+        meta = json.meta || null;
+        updatedAt = indexAsOf;
+        citation = indexCitation;
+        sourceUrl = indexSourceUrl;
+      }
+    }
   }
-  throw new Error(
-    'Пустой ответ benchmarks API: Artificial Analysis не вернул ни одной модели ' +
-      'с Engineering Index или Intelligence Index'
-  );
+
+  if (!Object.keys(ratings).length) {
+    // Если оба индекса ответили ошибкой — показываем первую (обычно HTTP 429).
+    if (errors.length) throw errors[0];
+    throw new Error(
+      'Пустой ответ benchmarks API: Artificial Analysis не вернул ни одной модели ' +
+        'с Engineering Index или Intelligence Index'
+    );
+  }
+
+  return {
+    updatedAt,
+    source: 'artificial-analysis via openrouter',
+    sourceUrl,
+    citation,
+    ratings,
+    meta,
+    indexLabel: usedIndexes.join(' + '),
+    indexLabels: usedIndexes,
+  };
 }
 
 /**
@@ -219,7 +270,7 @@ function createCodingRatings({ cachePath, logger = console, fetch: fetchImpl } =
       source: 'none',
       sourceUrl: null,
       citation:
-        'Нет онлайн-данных. Введите ключ OpenRouter в Настройках → Провайдер → OpenRouter и нажмите «Обновить рейтинг» для загрузки Artificial Analysis Engineering Index.',
+        'Нет онлайн-данных. Введите ключ OpenRouter в Настройках → Провайдер → OpenRouter и нажмите «Обновить рейтинг» для загрузки Artificial Analysis Engineering и Intelligence Index.',
       ratings: {},
     };
     memoryCache = empty;

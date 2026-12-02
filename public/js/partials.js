@@ -151,7 +151,7 @@ const _DIALOG_HTML = `<dialog id="dlg" aria-labelledby="dlg-title">
           <p class="hint">
             openrouter.ai → Keys → Create key. Один ключ используется и для
             каталога моделей, и для «Обновить рейтинг» на странице Модели
-            (Artificial Analysis Engineering Index).
+            (Artificial Analysis Engineering Index; для моделей вне него — Intelligence Index).
           </p>
         </div>
         <div id="dlg-tokenharbor-fields" hidden>
