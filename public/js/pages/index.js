@@ -228,6 +228,18 @@ function renderFreeTokens(free) {
   tickFree();
 }
 
+// Ширина карточки xKiro зависит от числа видимых окон. На free-тарифе
+// остаётся только блок бесплатных токенов: во всю строку такая карточка
+// не даёт поставить рядом карточку другого провайдера.
+function syncStatsCardWidth() {
+  if (!$cards) return;
+  const visibleStats = [...$cards.querySelectorAll('.stats-row > .stat')].filter(
+    el => !el.hidden
+  ).length;
+  $cards.classList.toggle('provider-card-full', visibleStats >= 2);
+  $cards.classList.toggle('provider-card-wide', visibleStats <= 1);
+}
+
 function renderUsage(data) {
   usage = data;
   fetchedAt = Date.now();
@@ -251,6 +263,7 @@ function renderUsage(data) {
   setWindow('long', $longCard);
 
   renderFreeTokens(data.free_tokens);
+  syncStatsCardWidth();
 
   setStatus('ok', '');
   touchUpdated();

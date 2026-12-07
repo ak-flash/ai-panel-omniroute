@@ -40,6 +40,13 @@
   flex-basis: 100%;
 }
 
+/* xKiro с единственным окном (free-тариф) занимает половину строки:
+   карточка не растягивается на всю ширину и оставляет место для
+   карточки другого провайдера рядом. */
+.provider-cards > #cards.provider-card-wide {
+  flex-grow: 0;
+}
+
 .provider-drag-handle {
   display: inline-flex;
   flex: 0 0 28px;

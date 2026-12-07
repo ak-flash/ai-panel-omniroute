@@ -34,6 +34,24 @@ function providerFromModelId(modelId) {
   return slash > 0 ? String(modelId).slice(0, slash).toLowerCase() : '';
 }
 
+/**
+ * Каталоги Selora/AgentRouter используют локальные id моделей, тогда как
+ * combo может хранить общий id с префиксом провайдера (selora/foo).
+ * Префикс нужно убрать только для прямого запроса этому провайдеру:
+ * у OpenRouter и xKiro слэш является частью настоящего model id.
+ */
+function modelIdForProvider(modelId, providerId) {
+  const value = String(modelId);
+  const prefix = String(providerId).toLowerCase() + '/';
+  if (
+    (providerId === 'selora' || providerId === 'agentrouter') &&
+    value.toLowerCase().startsWith(prefix)
+  ) {
+    return value.slice(prefix.length);
+  }
+  return value;
+}
+
 const DIRECT_PROVIDER_IDS = new Set([
   'xkiro',
   'agentrouter',
@@ -72,7 +90,7 @@ export async function testComboModel(modelId, providerIdOverride = '', useProvid
         ? providerHeaders(providerId)
         : { 'content-type': 'application/json', 'X-OmniRoute-No-Cache': 'true' },
       body: JSON.stringify({
-        model: modelId,
+        model: direct ? modelIdForProvider(modelId, providerId) : modelId,
         messages: [{ role: 'user', content: 'Reply with exactly one word: pong' }],
         max_tokens: 4096,
         stream: false,

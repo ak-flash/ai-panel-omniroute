@@ -132,6 +132,28 @@ test('testComboModel reports malformed success JSON without retrying', async () 
   assert.equal(calls, 1);
 });
 
+test('Selora получает локальный id без префикса selora/', async () => {
+  let request;
+  globalThis.fetch = async (url, options) => {
+    request = { url, options };
+    return completion('pong', { headers: { 'X-OmniRoute-Latency-Ms': '12' } });
+  };
+  const result = await testComboModel('selora/kimi-k3.1-pro', 'selora', true);
+  assert.equal(result.ms, 12);
+  assert.equal(request.url, '/proxy/selora/v1/chat/completions');
+  assert.equal(JSON.parse(request.options.body).model, 'kimi-k3.1-pro');
+});
+
+test('OpenRouter сохраняет префикс provider/model', async () => {
+  let request;
+  globalThis.fetch = async (url, options) => {
+    request = { url, options };
+    return completion('pong');
+  };
+  await testComboModel('openai/gpt-4o', 'openrouter', true);
+  assert.equal(JSON.parse(request.options.body).model, 'openai/gpt-4o');
+});
+
 test('testComboModel surfaces upstream error and does not retry', async () => {
   let calls = 0;
   globalThis.fetch = async () => {

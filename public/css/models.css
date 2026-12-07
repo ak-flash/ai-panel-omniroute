@@ -134,34 +134,3 @@ td.coding-col {
   align-items: center;
   gap: 4px;
 }
-
-.coding-bar {
-  width: 44px;
-  height: 4px;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: 99px;
-  overflow: hidden;
-}
-
-.coding-bar-fill {
-  height: 100%;
-  border-radius: 99px;
-  transition: width 0.3s ease;
-}
-
-.coding-bar-fill.coding-top {
-  background: var(--warn);
-}
-
-.coding-bar-fill.coding-good {
-  background: var(--ok);
-}
-
-.coding-bar-fill.coding-low {
-  background: var(--text-muted);
-}
-
-.coding-bar-fill.coding-none {
-  background: transparent;
-}

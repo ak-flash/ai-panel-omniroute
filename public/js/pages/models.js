@@ -201,16 +201,6 @@ function codingCell(model) {
   );
   wrap.appendChild(badge);
 
-  // Тонкая полоска-бар под бейджем для быстрого визуального сравнения.
-  const bar = document.createElement('div');
-  bar.className = 'coding-bar';
-  bar.setAttribute('aria-hidden', 'true');
-  const fill = document.createElement('div');
-  fill.className = 'coding-bar-fill coding-' + r.tier;
-  fill.style.width = hasScore ? r.score + '%' : '0%';
-  bar.appendChild(fill);
-  wrap.appendChild(bar);
-
   td.appendChild(wrap);
   // Тултип на всю ячейку для удобства наведения.
   td.title = badge.title;
