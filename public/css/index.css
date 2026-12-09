@@ -490,19 +490,13 @@
   color: var(--accent);
 }
 
-/* «Google AI Pro» + email аккаунта прижаты вправо от имени провайдера */
+/* Email аккаунта прижат вправо от имени провайдера */
 .ag-head-meta {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px 10px;
   margin-inline-start: auto;
-}
-
-.ag-subtitle {
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  color: var(--text-muted);
 }
 
 .ag-email {
