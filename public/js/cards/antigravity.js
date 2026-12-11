@@ -107,36 +107,34 @@ function agCard(model) {
   bar.setAttribute('aria-valuemax', '100');
   const fill = document.createElement('div');
   fill.className = 'bar-fill';
+  const pctLabel = document.createElement('span');
+  pctLabel.className = 'ag-pct' + (exhausted ? ' exhausted' : '');
   if (exhausted) {
     fill.style.width = '0%';
     bar.setAttribute('aria-valuenow', '0');
     bar.setAttribute('aria-valuetext', 'Квота истрачена');
+    pctLabel.textContent = 'истрачено';
   } else if (hasRem) {
     const remainingPct = Math.round(Math.min(100, Math.max(0, rem * 100)));
     fill.style.width = remainingPct + '%';
     bar.setAttribute('aria-valuenow', String(remainingPct));
     bar.setAttribute('aria-valuetext', `Осталось ${remainingPct}%`);
+    pctLabel.textContent = remainingPct + '%';
     const cls = agRemClass(rem);
     if (cls) fill.classList.add(cls);
   } else {
-    // Нет данных от Google — трактуем как 0%, но без красного акцента
     fill.style.width = '0%';
-    bar.setAttribute('aria-valuenow', '0');
     bar.setAttribute('aria-valuetext', 'Нет данных');
+    pctLabel.textContent = 'нет данных';
   }
   bar.appendChild(fill);
-  barRow.appendChild(bar);
-
-  const pctLabel = document.createElement('span');
-  pctLabel.className = 'ag-pct' + (exhausted ? ' exhausted' : '');
-  pctLabel.textContent = exhausted ? 'истрачено' : Math.round((hasRem ? rem : 0) * 100) + '%';
-  barRow.appendChild(pctLabel);
+  barRow.append(bar, pctLabel);
 
   main.appendChild(barRow);
 
   // Когда квота кончилась или почти кончилась — время восстановления
   // прямо в карточке (группа при этом может быть свёрнута)
-  if (remainSec !== null && (exhausted || rem < 0.25)) {
+  if (remainSec !== null && (!hasRem || rem < 0.25)) {
     const resetLine = document.createElement('div');
     resetLine.className = 'ag-card-reset' + (exhausted ? ' exhausted' : '');
     resetLine.appendChild(document.createTextNode('Сброс: '));
@@ -275,15 +273,12 @@ function renderQuota() {
   }
 
   const models = Array.isArray(q.models) ? q.models : [];
-
+  $section.classList.remove('card-error');
   if (!models.length) {
-    $section.classList.add('card-error');
-    $hint.textContent = 'Google не вернул данные по моделям.';
+    $hint.textContent = 'Нет моделей с остатком квоты или известным временем сброса.';
     $hint.hidden = false;
     return;
   }
-
-  $section.classList.remove('card-error');
 
   const grouped = {};
   for (const m of models) (grouped[agGroupOf(m)] ||= []).push(m);

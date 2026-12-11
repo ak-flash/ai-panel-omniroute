@@ -88,8 +88,20 @@ function createAntigravityProvider(config = {}) {
     const seen = new Set();
     const out = [];
     for (const [id, m] of Object.entries(models || {})) {
-      if (isJunkModelId(id)) continue;
-      const displayName = (m && m.displayName) || id;
+      const quota = m?.quotaInfo;
+      if (!quota || m.disabled === true || isJunkModelId(id)) continue;
+
+      // У исчерпанной квоты Google может опустить нулевой remainingFraction, оставив resetTime.
+      const fraction = quota.remainingFraction ?? 0;
+      const remainingFraction = Number.isFinite(fraction) ? fraction : null;
+      const resetTime =
+        typeof quota.resetTime === 'string' && Number.isFinite(Date.parse(quota.resetTime))
+          ? quota.resetTime
+          : null;
+      // Проверяем до схлопывания дублей: у другого id с тем же именем может быть квота.
+      if (!resetTime && (remainingFraction ?? 0) <= 0) continue;
+
+      const displayName = m.displayName || id;
       // Google отдаёт одну модель под разными внутренними id — схлопываем
       const key = String(displayName).trim().toLowerCase();
       if (seen.has(key)) continue;
@@ -97,12 +109,9 @@ function createAntigravityProvider(config = {}) {
       out.push({
         id,
         displayName,
-        remainingFraction:
-          m && m.quotaInfo && Number.isFinite(m.quotaInfo.remainingFraction)
-            ? m.quotaInfo.remainingFraction
-            : null,
-        resetTime: m && m.quotaInfo && m.quotaInfo.resetTime ? m.quotaInfo.resetTime : null,
-        supportsThinking: Boolean(m && m.supportsThinking),
+        remainingFraction,
+        resetTime,
+        supportsThinking: Boolean(m.supportsThinking),
       });
     }
     return out;

@@ -231,6 +231,43 @@ test('дубли моделей по displayName схлопываются в о�
   }
 });
 
+test('список моделей учитывает остаток квоты и время сброса до удаления дублей', async () => {
+  const resetTime = '2026-12-15T09:00:00Z';
+  const mock = await startMockGoogle({
+    body: {
+      models: {
+        'claude-old': { displayName: 'Claude Sonnet', quotaInfo: { remainingFraction: 0 } },
+        'claude-no-quota': { displayName: 'Claude Opus' },
+        'claude-empty': { quotaInfo: {} },
+        'claude-invalid-reset': { quotaInfo: { remainingFraction: 0, resetTime: 'unknown' } },
+        'claude-disabled': { disabled: true, quotaInfo: { remainingFraction: 1 } },
+        'claude-sonnet': { displayName: 'Claude Sonnet', quotaInfo: { remainingFraction: 0.8 } },
+        'claude-exhausted': { quotaInfo: { remainingFraction: 0, resetTime } },
+        'claude-reset-only': { quotaInfo: { resetTime } },
+        'gemini-flash': { quotaInfo: { remainingFraction: 1 } },
+      },
+    },
+  });
+  const panel = await startWithMock(mock, '', {});
+  try {
+    const res = await fetch(panel.base + '/api/antigravity-quota');
+    assert.equal(res.status, 200);
+    const { models } = await res.json();
+    assert.deepEqual(
+      models.map(({ id, remainingFraction, resetTime }) => [id, remainingFraction, resetTime]),
+      [
+        ['claude-sonnet', 0.8, null],
+        ['claude-exhausted', 0, resetTime],
+        ['claude-reset-only', 0, resetTime],
+        ['gemini-flash', 1, null],
+      ]
+    );
+  } finally {
+    await panel.stop();
+    await mock.close();
+  }
+});
+
 test('project из настроек уходит в тело запроса', async () => {
   const mock = await startMockGoogle();
   const panel = await startWithMock(mock, 'my-project-id');
