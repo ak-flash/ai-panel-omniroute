@@ -267,6 +267,7 @@ function renderQuota() {
       $section.hidden = true;
       return;
     }
+    $section.classList.add('card-error');
     $hint.textContent = AG_ERROR_MESSAGES[q.error] || 'Ошибка загрузки квот.';
     $hint.hidden = false;
     if ($badge) $badge.textContent = 'нет данных';
@@ -276,10 +277,13 @@ function renderQuota() {
   const models = Array.isArray(q.models) ? q.models : [];
 
   if (!models.length) {
+    $section.classList.add('card-error');
     $hint.textContent = 'Google не вернул данные по моделям.';
     $hint.hidden = false;
     return;
   }
+
+  $section.classList.remove('card-error');
 
   const grouped = {};
   for (const m of models) (grouped[agGroupOf(m)] ||= []).push(m);

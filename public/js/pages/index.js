@@ -9,7 +9,7 @@ import { $id, span, GAP } from '../dom.js';
 import { setStatus, touchUpdated } from '../topbar.js';
 import { hideBanner } from '../banner.js';
 import { providerRequest } from '../api.js';
-import { markSuccess, markFailure, withRetry } from '../page-state.js';
+import { markSuccess, markFailure, withRetry, failureReason } from '../page-state.js';
 import { keyForProvider, vaultGetJson } from '../settings.js';
 import { onEvent } from '../events.js';
 import { start } from '../boot.js';
@@ -38,6 +38,8 @@ const $longCard = $id('card-long');
 const $freeCard = $id('card-free');
 const $live = $id('live');
 const $experientialCard = $id('experiential-card');
+const $statsRow = $cards ? $cards.querySelector('.stats-row') : null;
+const $walletHead = $id('card-wallet');
 
 function hasProviderKey(id) {
   return Boolean(keyForProvider(id)) || session.providers.some(p => p.id === id && p.hasKey);
@@ -79,6 +81,7 @@ const loadExperientialCard = createWalletCard({
 
 // Состояние страницы (локальное)
 let usage = null;
+let lastUsageRendered = false; // был ли хоть один успешный ответ usage
 let fetchedAt = null;
 let deadlineShort = null;
 let deadlineLong = null;
@@ -233,6 +236,9 @@ function renderFreeTokens(free) {
 // не даёт поставить рядом карточку другого провайдера.
 function syncStatsCardWidth() {
   if (!$cards) return;
+  // Строка скрыта при ошибке загрузки — тогда ширина уже выставлена
+  // renderUsageFailure, пересчитывать по невидимым блокам нечего
+  if ($statsRow && $statsRow.hidden) return;
   const visibleStats = [...$cards.querySelectorAll('.stats-row > .stat')].filter(
     el => !el.hidden
   ).length;
@@ -240,9 +246,53 @@ function syncStatsCardWidth() {
   $cards.classList.toggle('provider-card-wide', visibleStats <= 1);
 }
 
+function usageErrorText(err) {
+  return 'Не удалось получить статистику — ' + failureReason(err);
+}
+
+// Текст ошибки в теле карточки — для stale-случая, когда данные
+// остаются на экране
+function showUsageErrorText(err) {
+  const $err = $id('cards-error');
+  if (!$err) return;
+  $err.textContent = usageErrorText(err);
+  $err.hidden = false;
+}
+
+// Ошибка загрузки usage активного провайдера показывается в теле его
+// карточки под именем провайдера, а блоки статистики прячутся: иначе
+// остаётся пустая skeleton-строка на три блока без данных.
+function renderUsageFailure(err) {
+  if ($cards) {
+    $cards.hidden = false;
+    $cards.classList.remove('provider-card-full');
+    $cards.classList.add('provider-card-wide', 'card-error');
+  }
+  if ($setup) $setup.hidden = true;
+  if ($statsRow) $statsRow.hidden = true;
+  if ($walletHead) $walletHead.hidden = true;
+  if ($planBadge) $planBadge.hidden = true;
+  showUsageErrorText(err);
+}
+
+function clearUsageFailure() {
+  if ($statsRow) $statsRow.hidden = false;
+  if ($walletHead) $walletHead.hidden = false;
+  if ($planBadge) $planBadge.hidden = false;
+  const $err = $id('cards-error');
+  if ($err) {
+    $err.hidden = true;
+    $err.textContent = '';
+  }
+  if ($cards) $cards.classList.remove('card-error');
+}
+
 function renderUsage(data) {
   usage = data;
+  lastUsageRendered = true;
   fetchedAt = Date.now();
+
+  clearUsageFailure();
 
   $cards.hidden = false;
   $setup.hidden = true;
@@ -296,8 +346,10 @@ async function loadUsage() {
     touchUpdated();
   } catch (err) {
     // Данные, загруженные раньше, помечаются как stale с временем
-    // последнего успеха; без данных — «Ошибка» с причиной в баннере
-    markFailure(err);
+    // последнего успеха; без данных — причина в теле карточки
+    markFailure(err, { banner: false });
+    if (lastUsageRendered) showUsageErrorText(err);
+    else renderUsageFailure(err);
   } finally {
     if (btn) {
       btn.disabled = false;

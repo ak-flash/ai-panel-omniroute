@@ -18,6 +18,20 @@ function errorText(prefix, err) {
 }
 
 /**
+ * Переключает карточку между данными и ошибкой: в состоянии ошибки
+ * показывается только её текст, а блоки с данными (строка статистики
+ * и элементы [data-hide-on-error]) не занимают места.
+ */
+function setErrorState($card, isError) {
+  $card.classList.toggle('card-error', isError);
+  const $row = $card.querySelector('.stats-row');
+  if ($row) $row.hidden = isError;
+  for (const el of $card.querySelectorAll('[data-hide-on-error]')) {
+    el.hidden = isError;
+  }
+}
+
+/**
  * Фабрика карточки баланса.
  *
  * @param {object} opts
@@ -43,11 +57,13 @@ export function createWalletCard(opts) {
     }
     return providerRequest('usage', { provider: { id: opts.id, name: opts.name } })
       .then(data => {
+        setErrorState($card, false);
         opts.render(data);
         if (opts.onLoaded) opts.onLoaded(data);
       })
       .catch(err => {
         $card.hidden = false;
+        setErrorState($card, true);
         const $err = $id(opts.errorId);
         if ($err) {
           $err.hidden = false;

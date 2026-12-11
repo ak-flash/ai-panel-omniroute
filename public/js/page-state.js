@@ -98,6 +98,20 @@ export function markSuccess() {
 }
 
 /**
+ * Причина последней ошибки для показа в карточке провайдера:
+ * для 401 — понятная подсказка, для открытого circuit breaker —
+ * время повтора, а не технический текст.
+ */
+export function failureReason(err) {
+  if (err && err.status === 401) return 'Сессия истекла — войдите заново.';
+  if (err && err.code === 'provider_circuit_open') {
+    const sec = err.retryAfterMs ? Math.ceil(err.retryAfterMs / 1000) : 0;
+    return 'Провайдер недоступен' + (sec ? `, повтор через ${sec} с` : '');
+  }
+  return err && err.message ? err.message : String(err);
+}
+
+/**
  * Неудачная загрузка. Показывает причину в статусе и баннере;
  * если раньше данные уже загружались — помечает их как устаревшие
  * (stale), а не как «ошибку».

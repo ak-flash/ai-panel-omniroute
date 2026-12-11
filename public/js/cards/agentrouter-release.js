@@ -93,10 +93,12 @@ export function renderRelease() {
     }
   }
 
-  // Строка в wallet-карточке AgentRouter (когда активен другой провайдер)
+  // Строка в wallet-карточке AgentRouter (когда активен другой провайдер).
+  // В состоянии ошибки карточка показывает только текст ошибки.
   const $arCard = $id('ar-card');
   const $line = $id('ar-release');
-  if ($line && $arCard && !$arCard.hidden && !isArActive) {
+  const cardHasError = Boolean($arCard && $arCard.classList.contains('card-error'));
+  if ($line && $arCard && !$arCard.hidden && !isArActive && !cardHasError) {
     $line.hidden = false;
     $id('ar-release-countdown').textContent = countdown;
     $id('ar-release-at').textContent =
