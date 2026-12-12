@@ -201,6 +201,12 @@ li.top .combo-model-id {
 }
 
 /* Последние combo-запросы → реальная модель */
+.combo-recent-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px 12px;
+}
+
 .combo-recent-meta {
   font-size: var(--fs-xs);
   color: var(--text-faint);

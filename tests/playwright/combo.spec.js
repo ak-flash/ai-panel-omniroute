@@ -228,6 +228,49 @@ test.describe('Страница «Combo»', () => {
     await expect(items.nth(2)).toContainText('claude-sonnet');
   });
 
+  test('кнопка в блоке последних combo-запросов перезагружает таблицу', async ({ page }) => {
+    await mockOmni(page);
+
+    const logRow = model => ({
+      timestamp: new Date().toISOString(),
+      comboName: 'Основной',
+      requestedModel: 'combo-a',
+      model,
+      provider: 'xkiro',
+      status: 200,
+      tokens: { in: 10, out: 5 },
+    });
+    let payload = { data: [logRow('gpt-4o')] };
+    let calls = 0;
+    // Регистрируется после mockOmni — перехватывает call-logs вместо catch-all.
+    await page.route('**/omniroute/api/usage/call-logs*', route => {
+      calls += 1;
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(payload),
+      });
+    });
+
+    await page.goto('/combo.html');
+    await waitForBoot(page);
+
+    const body = page.locator('#combo-recent-body');
+    await expect(body).toContainText('gpt-4o');
+
+    const refresh = page
+      .locator('#combo-recent')
+      .getByRole('button', { name: 'Обновить последние combo-запросы' });
+    await expect(refresh).toBeVisible();
+
+    const before = calls;
+    payload = { data: [logRow('claude-sonnet')] };
+    await refresh.click();
+
+    await expect(body).toContainText('claude-sonnet');
+    expect(calls).toBeGreaterThan(before);
+  });
+
   for (const persists of [true, false]) {
     test(`перетаскивание: ${persists ? 'сохраняет порядок' : 'обнаруживает несохранённый порядок'}`, async ({ page }) => {
       await mockOmni(page);

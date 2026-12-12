@@ -36,6 +36,7 @@ const $comboRecent = $id('combo-recent');
 const $comboRecentMeta = $id('combo-recent-meta');
 const $comboRecentStatus = $id('combo-recent-status');
 const $comboRecentBody = $id('combo-recent-body');
+const $comboRecentRefresh = $id('combo-recent-refresh');
 
 // Сколько последних combo-запросов показывать
 const RECENT_LIMIT = 10;
@@ -837,6 +838,17 @@ export async function init() {
 /* ---------- события (привязываются один раз) ---------- */
 
 on($comboSelect, 'change', () => selectCombo($comboSelect.value));
+
+on($comboRecentRefresh, 'click', async () => {
+  $comboRecentRefresh.disabled = true;
+  $comboRecentRefresh.classList.add('spinning');
+  try {
+    await loadComboRecent({ force: true });
+  } finally {
+    $comboRecentRefresh.disabled = false;
+    $comboRecentRefresh.classList.remove('spinning');
+  }
+});
 
 on($comboRefresh, 'click', () => {
   loadCombos();
