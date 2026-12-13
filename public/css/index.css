@@ -36,11 +36,10 @@
   flex-basis: max(calc((100% - 16px) / 2), min(100%, 300px));
 }
 
-/* Selora уже половины ряда: рядом остаётся место для TokenHarbor,
-   чтобы его статистика не переносилась в столбик. */
+/* Selora: ширина гибкая по содержимому, статистика в одной строке без переноса */
 @media (width > 900px) {
   .provider-cards > #selora-card.provider-card-wide {
-    flex: 0 0 calc((100% - 32px) * 0.4);
+    flex: 1 1 auto;
   }
 }
 
@@ -551,10 +550,21 @@
   gap: 12px;
 }
 
-#cards > .stats-row,
-#selora-card > .stats-row {
+#cards > .stats-row {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+}
+
+/* Selora: блоки «Сессия» и «Неделя» стоят рядом на широком экране, без переноса */
+#selora-card > .stats-row {
+  display: grid;
+  grid-template-columns: 1fr;
+}
+
+@media (width > 600px) {
+  #selora-card > .stats-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 /* У Token Harbor всегда две статистики в ряд (Agent Pass и Free model),
