@@ -784,20 +784,39 @@
 /* xKiro на free-тарифе: только блок «Бесплатные токены» — компактнее.
    Заголовок и значение в одну строку, «Сброс» поднят над полоской. */
 #cards.provider-card-wide #card-free {
-  gap: 8px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 12px;
   padding: 12px 16px;
 }
 
+/* Строка заголовка разбирается в сетку карточки: «Сброс» — справа от заголовка,
+   значение квоты — под ним, полоска прогресса — внизу на всю ширину */
 #cards.provider-card-wide #card-free .stat-top {
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  display: contents;
 }
 
-/* «Сброс» идёт перед полоской: у .stat-bar order выше, чем у .stat-sub */
+#cards.provider-card-wide #card-free .stat-head {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+#cards.provider-card-wide #card-free .stat-sub {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: end;
+}
+
+#cards.provider-card-wide #card-free .stat-value {
+  grid-column: 1;
+  grid-row: 2;
+  justify-self: start;
+}
+
 #cards.provider-card-wide #card-free .stat-bar {
-  order: 1;
+  grid-column: 1 / -1;
+  grid-row: 3;
 }
 
 /* Трек прогресса внутри подложки метрики — поверхность вместо surface-2 */

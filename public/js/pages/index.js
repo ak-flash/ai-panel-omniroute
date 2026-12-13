@@ -569,7 +569,7 @@ function renderTokenHarborCard(data) {
   const planPct = w && Number.isFinite(w.plan_used_pct) ? w.plan_used_pct : 0;
   const freePct = w && Number.isFinite(w.used_pct) ? w.used_pct : 0;
 
-  const setPercent = (valueId, barId, progressId, pctId, pct, label) => {
+  const setPercent = (valueId, barId, progressId, pct, label) => {
     const value = $id(valueId);
     if (value) value.textContent = Math.round(pct) + '%';
     const shown = Math.min(100, Math.max(0, pct));
@@ -585,12 +585,10 @@ function renderTokenHarborCard(data) {
       progress.setAttribute('aria-valuenow', String(Math.round(shown)));
       progress.setAttribute('aria-valuetext', `${label}: ${Math.round(pct)}%`);
     }
-    const badge = $id(pctId);
-    if (badge) badge.textContent = Math.round(pct) + '%';
   };
 
-  setPercent('th-plan-usage', 'th-plan-bar', 'th-plan-progress', 'th-plan-pct', planPct, 'Agent Pass');
-  setPercent('th-free-usage', 'th-free-bar', 'th-free-progress', 'th-free-pct', freePct, 'Free model');
+  setPercent('th-plan-usage', 'th-plan-bar', 'th-plan-progress', planPct, 'Agent Pass');
+  setPercent('th-free-usage', 'th-free-bar', 'th-free-progress', freePct, 'Free model');
 
   // Момент сброса окна: либо resets_in_sec, либо timestamp (ISO/сек/мс).
   // Сохраняем дедлайн, чтобы таймер на странице обновлял «Сброс: …».
