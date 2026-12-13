@@ -803,6 +803,10 @@
 }
 
 #cards.provider-card-wide #card-free .stat-sub {
+  display: contents;
+}
+
+#cards.provider-card-wide #card-free .stat-reset {
   grid-column: 2;
   grid-row: 1;
   justify-self: end;
@@ -812,6 +816,14 @@
   grid-column: 1;
   grid-row: 2;
   justify-self: start;
+}
+
+/* Процент — справа над полоской прогресса */
+#cards.provider-card-wide #card-free .stat-pct {
+  grid-column: 2;
+  grid-row: 2;
+  justify-self: end;
+  margin-inline-start: 0;
 }
 
 #cards.provider-card-wide #card-free .stat-bar {
