@@ -459,6 +459,31 @@ const loadOpenRouterCard = createWalletCard({
   render: renderOpenRouterCard,
 });
 
+/* ---------- DeepSeek: карточка баланса на главной ---------- */
+
+function renderDeepSeekCard(data) {
+  const $card = $id('deepseek-card');
+  if (!$card) return;
+  $card.hidden = false;
+  const $err = $id('deepseek-error');
+  if ($err) $err.hidden = true;
+
+  // У DeepSeek нет окон, планов и расхода за день — только остаток средств
+  const balance = $id('deepseek-balance');
+  if (balance) balance.textContent = fmtUsd((data.wallet || {}).balance_usd);
+}
+
+const loadDeepSeekCard = createWalletCard({
+  id: 'deepseek',
+  name: 'DeepSeek',
+  cardId: 'deepseek-card',
+  errorId: 'deepseek-error',
+  errorPrefix: 'Не удалось получить баланс',
+  hasKey: () => hasProviderKey('deepseek'),
+  isActive: () => isActiveProvider('deepseek'),
+  render: renderDeepSeekCard,
+});
+
 /* ---------- Selora: карточка баланса и окон на главной ---------- */
 
 function renderSeloraCard(data) {
@@ -712,6 +737,7 @@ export async function init() {
     loadAntigravityQuota();
     loadAgentRouterCard();
     loadOpenRouterCard();
+    loadDeepSeekCard();
     loadSeloraCard();
     loadExperientialCard();
     loadTokenHarborCard();
@@ -733,6 +759,7 @@ export async function init() {
   loadAntigravityQuota();
   loadAgentRouterCard();
   loadOpenRouterCard();
+  loadDeepSeekCard();
   loadSeloraCard();
   loadExperientialCard();
   loadTokenHarborCard();
@@ -745,6 +772,7 @@ function refreshAll() {
   loadAntigravityQuota();
   loadAgentRouterCard();
   loadOpenRouterCard();
+  loadDeepSeekCard();
   loadSeloraCard();
   loadExperientialCard();
   loadTokenHarborCard();

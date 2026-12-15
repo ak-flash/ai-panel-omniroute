@@ -593,6 +593,12 @@
   }
 }
 
+/* У DeepSeek одна цифра — баланс, во всю ширину карточки */
+#deepseek-card > .stats-row {
+  display: grid;
+  grid-template-columns: 1fr;
+}
+
 #experiential-card > .stats-row {
   display: grid;
   grid-template-columns: 1fr;

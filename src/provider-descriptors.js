@@ -76,6 +76,16 @@ const DESCRIPTORS = {
     authScheme: 'authorization',
     capabilities: { windows: false, models: true, balance: true, codingRatings: true },
   },
+  deepseek: {
+    id: 'deepseek',
+    name: 'DeepSeek',
+    site: 'https://platform.deepseek.com/usage',
+    storeKey: 'deepseekKey',
+    credentials: [{ field: 'api_key', storeKey: 'deepseekKey' }],
+    apiKeyHeader: true,
+    authScheme: 'authorization',
+    capabilities: { windows: false, models: true, balance: true },
+  },
   selora: {
     id: 'selora',
     name: 'Selora',

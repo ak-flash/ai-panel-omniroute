@@ -11,8 +11,8 @@
 //     Допустимы только [a-z0-9_-], длина 1..32. Регистр сохраняется, но
 //     сравнение в lookup делается case-insensitive.
 //   - provider_id — фиксированный список из src/provider-descriptors.js
-//     (xkiro, agentrouter, openrouter, selora, experiential, omniroute,
-//     antigravity).
+//     (xkiro, agentrouter, openrouter, deepseek, selora, experiential,
+//     omniroute, antigravity).
 //   - credential_type — внутренний тег (api_key, oauth_refresh, url_key_pair,
 //     user_id) для будущего расширения.
 //   - encrypted_value — то же представление v1:<iv>:<tag>:<data>, что и kv.
@@ -168,6 +168,7 @@ function accountToPublicView(name, byProvider, createdAt, updatedAt) {
     hasXkiro: Boolean(byProvider.xkiro),
     hasAgentrouter: Boolean(byProvider.agentrouter),
     hasOpenrouter: Boolean(byProvider.openrouter),
+    hasDeepseek: Boolean(byProvider.deepseek),
     hasSelora: Boolean(byProvider.selora),
     hasExperiential: Boolean(byProvider.experiential),
     hasTokenharbor: Boolean(byProvider.tokenharbor),

@@ -102,6 +102,7 @@ const _DIALOG_HTML = `<dialog id="dlg" aria-labelledby="dlg-title">
             <option value="xkiro">xKiro</option>
             <option value="agentrouter">AgentRouter</option>
             <option value="openrouter">OpenRouter</option>
+            <option value="deepseek">DeepSeek</option>
             <option value="selora">Selora</option>
             <option value="experiential">Experiential Labs</option>
             <option value="tokenharbor">Token Harbor</option>
@@ -152,6 +153,17 @@ const _DIALOG_HTML = `<dialog id="dlg" aria-labelledby="dlg-title">
             openrouter.ai → Keys → Create key. Один ключ используется и для
             каталога моделей, и для «Обновить рейтинг» на странице Модели
             (Artificial Analysis Engineering Index; для моделей вне него — Intelligence Index).
+          </p>
+        </div>
+        <div id="dlg-deepseek-fields" hidden>
+          <label for="dlg-deepseek-key">API-ключ</label>
+          <div class="input-group">
+            <input type="password" id="dlg-deepseek-key" placeholder="sk-…" autocomplete="off">
+            <button type="button" id="dlg-deepseek-toggle" class="btn btn-ghost" aria-label="Показать/скрыть ключ">${icon('eye')}</button>
+          </div>
+          <p class="hint">
+            platform.deepseek.com → API keys → Create API key. Ключ используется
+            для баланса аккаунта и каталога моделей.
           </p>
         </div>
         <div id="dlg-tokenharbor-fields" hidden>

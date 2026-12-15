@@ -174,13 +174,14 @@ pm2 restart ai-panel --update-env
 | **xKiro**             | План, окна расхода (5 ч / 7 д), бесплатные токены, баланс кошелька; каталог моделей с ценами                                                                                    | API-ключ (`sk-xt-…`)                          | `FACTORIES` (реестр)                          |
 | **AgentRouter**       | Баланс кошелька, расход за сутки, группа аккаунта; обратный отсчёт до высвобождения пула Claude/GPT (2 раза в сутки — Пекин 10:00/19:00 = UTC 02:00/11:00, в локальном времени) | Access-токен + User ID (`New-Api-User`)       | `FACTORIES` (реестр)                          |
 | **OpenRouter**        | Баланс кошелька, расход за сегодня, каталог моделей с ценами и контекстом; рейтинг для кодинга                                                                                  | API-ключ (`sk-or-…`), `Authorization: Bearer` | `FACTORIES` (реестр)                          |
+| **DeepSeek**          | Только баланс аккаунта (USD) и каталог моделей                                                                                                                                  | API-ключ (`sk-…`), `Authorization: Bearer`    | `FACTORIES` (реестр)                          |
 | **Selora**            | План, баланс кошелька, окна расхода (4-часовая сессия / неделя); каталог моделей с ценами за 1M токенов                                                                         | API-ключ (`sk-gw-…`), `x-api-key`             | `FACTORIES` (реестр)                          |
 | **Experiential Labs** | Баланс кредитов, расход и число запросов за сегодня (UTC); каталог моделей с ценами                                                                                             | API-ключ, `Authorization: Bearer`             | `FACTORIES` (реестр)                          |
-| **Token Harbor**      | Недельная квота аккаунта и каталог моделей OpenAI-совместимого gateway                                                                                                           | API-ключ, `Authorization: Bearer`             | `FACTORIES` (реестр)                          |
+| **Token Harbor**      | Недельная квота аккаунта и каталог моделей OpenAI-совместимого gateway                                                                                                          | API-ключ, `Authorization: Bearer`             | `FACTORIES` (реестр)                          |
 | **Antigravity**       | Квоты Google AI Pro по моделям + групповые окна (5 ч / неделя)                                                                                                                  | Google OAuth (refresh-token)                  | Отдельный сервис `src/antigravity-service.js` |
 | **OmniRoute**         | Combo: список, targets, порядок; последние combo-запросы и реальная модель                                                                                                      | Management-ключ (Bearer)                      | Прокси `src/routes/omniroute.js`              |
 
-xKiro, AgentRouter, OpenRouter, Selora и Experiential Labs — вшитые провайдеры реестра (селектор в шапке, `/proxy/{id}/…`); Antigravity и OmniRoute подключаются отдельно через ⚙ Настройки.
+xKiro, AgentRouter, OpenRouter, DeepSeek, Selora и Experiential Labs — вшитые провайдеры реестра (селектор в шапке, `/proxy/{id}/…`); Antigravity и OmniRoute подключаются отдельно через ⚙ Настройки.
 
 Логика работы с API конкретного провайдера — фабрика адаптера в каталоге `providers/`:
 
@@ -193,6 +194,7 @@ flowchart TD
     R --> X[xKiro]
     R --> A[AgentRouter]
     R --> OR[OpenRouter]
+    R --> DS[DeepSeek]
     R --> SEL[Selora]
     R --> EXP[Experiential Labs]
     S --> G[Antigravity и Google OAuth]
@@ -204,6 +206,7 @@ flowchart TD
 - `providers/xkiro.js` — `createXKiroProvider(config)` возвращает адаптер с функциями `getUsage(key)`, `getModels(key)` и авторизацией `x-api-key`
 - `providers/agentrouter.js` — `createAgentRouterProvider(config)`: `getUsage(key, userId)` читает профиль `GET /api/user/self` (баланс кошелька), `getModels(key, userId)` — список моделей `GET /api/user/models`; авторизация `Authorization: Bearer <access-токен>` + `New-Api-User`
 - `providers/openrouter.js` — `createOpenRouterProvider(config)`: `getUsage(key)` читает кредиты `GET /auth/key`, `getModels(key)` — каталог `GET /models` (нормализуется в формат панели); авторизация `Authorization: Bearer <ключ>`
+- `providers/deepseek.js` — `createDeepSeekProvider(config)`: `getUsage(key)` читает остаток `GET /user/balance`, `getModels(key)` — каталог `GET /models`; авторизация `Authorization: Bearer <ключ>`
 - `providers/selora.js` — `createSeloraProvider(config)`: `getUsage(key)` собирает профиль `GET /v1/me` и окна расхода `GET /v1/me/windows` (сессия 4 ч / неделя, фолбэк на окна из профиля), `getModels(key)` — каталог `GET /v1/models` без авторизации; авторизация `x-api-key <ключ>`
 - `providers/experiential.js` — `createExperientialProvider(config)`: `getUsage(key)` — кредиты `GET /api/v1/credits` и дневной расход `GET /api/gateway/usage/daily`, `getModels(key)` — каталог `GET /api/models`; авторизация `Authorization: Bearer <ключ>`
 - `providers/antigravity.js` — `createAntigravityProvider(config)`: `getQuota({token, project})` и `getQuotaSummary({token, project})` для квот Google AI Pro; токен берётся из OAuth-flow, а не из ключа. В `FACTORIES` не входит — адаптер использует `src/antigravity-service.js`
@@ -308,6 +311,8 @@ Access token хранится в памяти, refresh token — в encrypted st
 | `GET https://openrouter.ai/api/v1/auth/key`                                    | Информация о ключе OpenRouter: лимит, остаток, расход (нужен `Authorization: Bearer <ключ>`) | Бесплатно        |
 | `GET https://openrouter.ai/api/v1/credits`                                     | Баланс кошелька OpenRouter (`total_credits − total_usage`), если у ключа нет лимита          | Бесплатно        |
 | `GET https://openrouter.ai/api/v1/models`                                      | Каталог моделей OpenRouter с ценами и контекстом                                             | Бесплатно        |
+| `GET https://api.deepseek.com/user/balance`                                    | Баланс аккаунта DeepSeek (нужен `Authorization: Bearer <ключ>`)                              | Бесплатно        |
+| `GET https://api.deepseek.com/models`                                          | Каталог моделей DeepSeek                                                                     | Бесплатно        |
 | `GET {omniUrl}/api/combos`                                                     | Список всех combo OmniRoute                                                                  | —                |
 | `GET {omniUrl}/api/combos/{id}`                                                | Детали combo (targets, strategy)                                                             | —                |
 | `PUT {omniUrl}/api/combos/{id}`                                                | Обновить combo (перестановка targets)                                                        | —                |

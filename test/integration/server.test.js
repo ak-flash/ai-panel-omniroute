@@ -610,6 +610,7 @@ test('CLI: node server.js поднимается, отдаёт /api/config и к
         { id: 'xkiro', name: 'xKiro' },
         { id: 'agentrouter', name: 'AgentRouter' },
         { id: 'openrouter', name: 'OpenRouter' },
+        { id: 'deepseek', name: 'DeepSeek' },
         { id: 'selora', name: 'Selora' },
         { id: 'experiential', name: 'Experiential Labs' },
         { id: 'tokenharbor', name: 'Token Harbor' },

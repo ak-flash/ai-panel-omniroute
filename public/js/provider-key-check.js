@@ -76,6 +76,18 @@ export const PROVIDER_KEY_CHECKS = {
     planPrefix: ' · ',
     hint401: null,
   },
+  deepseek: {
+    label: 'DeepSeek',
+    noun: 'ключ',
+    nounGenitive: 'ключа',
+    hasKeyFlag: 'hasDeepseekKey',
+    logTag: '[DeepSeek]',
+    requestProvider: { id: 'deepseek', name: 'DeepSeek' },
+    usesUserId: false,
+    showsBalance: true,
+    planPrefix: null, // у DeepSeek нет планов, валюта уже видна в сумме
+    hint401: null,
+  },
   tokenharbor: {
     label: 'Token Harbor',
     noun: 'ключ',

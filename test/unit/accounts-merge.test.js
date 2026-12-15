@@ -12,6 +12,7 @@ test('PROVIDER_IDS содержит ожидаемых провайдеров', 
   assert.deepEqual(PROVIDER_IDS.sort(), [
     'agentrouter',
     'antigravity',
+    'deepseek',
     'experiential',
     'omniroute',
     'openrouter',

@@ -18,6 +18,7 @@ test.before(async () => {
 test('таблица покрывает всех провайдеров с проверяемым ключом', () => {
   assert.deepEqual(Object.keys(PROVIDER_KEY_CHECKS).sort(), [
     'agentrouter',
+    'deepseek',
     'experiential',
     'openrouter',
     'selora',
@@ -48,6 +49,13 @@ test('successLine: баланс и план только там, где заяв
   assert.equal(
     successLine(exp, { wallet: { balance_usd: 99 } }),
     'Experiential Labs [[ok]] ключ работает'
+  );
+});
+
+test('successLine: DeepSeek показывает только баланс', () => {
+  assert.equal(
+    successLine(PROVIDER_KEY_CHECKS.deepseek, { wallet: { balance_usd: 110 }, plan: 'USD' }),
+    'DeepSeek [[ok]] ключ работает — баланс: $110.00'
   );
 });
 

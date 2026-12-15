@@ -200,6 +200,14 @@ export function setOpenRouterKey(k) {
   vaultSet('openrouterKey', k);
 }
 
+// Ключ DeepSeek — каталог моделей и баланс аккаунта
+export function getDeepSeekKey() {
+  return vaultGet('deepseekKey') || '';
+}
+export function setDeepSeekKey(k) {
+  vaultSet('deepseekKey', k);
+}
+
 // Ключ Selora (sk-gw-…) — обслуживает и каталог моделей, и статистику
 export function getSeloraKey() {
   return vaultGet('seloraKey') || '';
@@ -223,6 +231,7 @@ export function setTokenHarborKey(k) {
 // Сохранить ключ произвольного вшитого провайдера (экран «Нужен ключ»)
 export function setProviderKey(id, key) {
   if (id === 'openrouter') return vaultSet('openrouterKey', key);
+  if (id === 'deepseek') return vaultSet('deepseekKey', key);
   if (id === 'agentrouter') return vaultSet('agentrouterKey', key);
   if (id === 'selora') return vaultSet('seloraKey', key);
   if (id === 'experiential') return vaultSet('experientialKey', key);
@@ -236,6 +245,7 @@ export function keyForProvider(id) {
   if (id === 'xkiro') return getKey();
   if (id === 'agentrouter') return getAgentRouterKey();
   if (id === 'openrouter') return getOpenRouterKey();
+  if (id === 'deepseek') return getDeepSeekKey();
   if (id === 'selora') return getSeloraKey();
   if (id === 'experiential') return getExperientialKey();
   if (id === 'tokenharbor') return getTokenHarborKey();

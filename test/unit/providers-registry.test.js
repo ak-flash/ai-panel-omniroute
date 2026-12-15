@@ -9,10 +9,10 @@ const { loadProviders } = require('../../providers');
 
 test('вшитый список провайдеров', () => {
   const list = loadProviders();
-  assert.equal(list.length, 6);
+  assert.equal(list.length, 7);
 
   // xKiro — первый, активный по умолчанию
-  const [xkiro, agentrouter, openrouter, selora, experiential, tokenharbor] = list;
+  const [xkiro, agentrouter, openrouter, deepseek, selora, experiential, tokenharbor] = list;
   assert.equal(xkiro.id, 'xkiro');
   assert.equal(xkiro.name, 'xKiro');
   assert.equal(xkiro.upstream, 'https://api.xkiro.com');
@@ -32,6 +32,14 @@ test('вшитый список провайдеров', () => {
   assert.equal(openrouter.upstream, 'https://openrouter.ai/api/v1');
   assert.equal(openrouter.apiKey, '');
   assert.equal(openrouter.authScheme, 'authorization');
+
+  // DeepSeek — каталог моделей и баланс аккаунта
+  assert.equal(deepseek.id, 'deepseek');
+  assert.equal(deepseek.name, 'DeepSeek');
+  assert.equal(deepseek.upstream, 'https://api.deepseek.com');
+  assert.equal(deepseek.site, 'https://platform.deepseek.com/usage');
+  assert.equal(deepseek.apiKey, '');
+  assert.equal(deepseek.authScheme, 'authorization');
 
   // Selora — каталог моделей, баланс и окна расхода (сессия 4 ч / неделя)
   assert.equal(selora.id, 'selora');

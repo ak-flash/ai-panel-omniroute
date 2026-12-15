@@ -56,6 +56,7 @@ let $dlg,
   $dlgProviderFields = null,
   $dlgArKey,
   $dlgOrKey,
+  $dlgDeepSeekKey,
   $dlgSeloraKey,
   $dlgExperientialKey,
   $dlgTokenHarborKey,
@@ -64,6 +65,7 @@ let $dlg,
   $dlgToggle,
   $dlgArToggle,
   $dlgOrToggle,
+  $dlgDeepSeekToggle,
   $dlgSeloraToggle,
   $dlgExperientialToggle,
   $dlgRemove;
@@ -147,6 +149,7 @@ function renderDlgProviderFields() {
   const $xkiro = $id('dlg-xkiro-fields');
   const $ar = $id('dlg-agentrouter-fields');
   const $or = $id('dlg-openrouter-fields');
+  const $deepseek = $id('dlg-deepseek-fields');
   const $selora = $id('dlg-selora-fields');
   const $experiential = $id('dlg-experiential-fields');
   const $tokenharbor = $id('dlg-tokenharbor-fields');
@@ -154,6 +157,7 @@ function renderDlgProviderFields() {
   if ($xkiro) $xkiro.hidden = v !== 'xkiro';
   if ($ar) $ar.hidden = v !== 'agentrouter';
   if ($or) $or.hidden = v !== 'openrouter';
+  if ($deepseek) $deepseek.hidden = v !== 'deepseek';
   if ($selora) $selora.hidden = v !== 'selora';
   if ($experiential) $experiential.hidden = v !== 'experiential';
   if ($tokenharbor) $tokenharbor.hidden = v !== 'tokenharbor';
@@ -203,6 +207,7 @@ const ACCOUNT_PROVIDER_LABELS = {
   xkiro: 'xKiro',
   agentrouter: 'AgentRouter',
   openrouter: 'OpenRouter',
+  deepseek: 'DeepSeek',
   selora: 'Selora',
   experiential: 'Experiential Labs',
   tokenharbor: 'Token Harbor',
@@ -214,10 +219,15 @@ function selectedCredentialFields(provider) {
     return { api_key: $dlgArKey?.value.trim() || '', user_id: $dlgArUser?.value.trim() || '' };
   }
   if (provider === 'antigravity') return {};
-  if (provider === 'omniroute') return { url: $id('dlg-omni-urls')?.value.trim() || '', key: $id('dlg-omni-key')?.value.trim() || '' };
+  if (provider === 'omniroute')
+    return {
+      url: $id('dlg-omni-urls')?.value.trim() || '',
+      key: $id('dlg-omni-key')?.value.trim() || '',
+    };
   const key = {
     xkiro: $dlgKey,
     openrouter: $dlgOrKey,
+    deepseek: $dlgDeepSeekKey,
     selora: $dlgSeloraKey,
     experiential: $dlgExperientialKey,
     tokenharbor: $dlgTokenHarborKey,
@@ -242,7 +252,9 @@ function renderProviderAccounts(accounts = []) {
   for (const account of accounts) {
     const providers = Array.isArray(account.providers)
       ? account.providers.filter(id => ACCOUNT_PROVIDER_LABELS[id])
-      : Object.keys(ACCOUNT_PROVIDER_LABELS).filter(id => account['has' + id.charAt(0).toUpperCase() + id.slice(1)]);
+      : Object.keys(ACCOUNT_PROVIDER_LABELS).filter(
+          id => account['has' + id.charAt(0).toUpperCase() + id.slice(1)]
+        );
     for (const provider of providers) {
       const row = document.createElement('tr');
       const providerCell = document.createElement('td');
@@ -315,6 +327,7 @@ function resetProviderEditorFields() {
     $dlgKey,
     $dlgArKey,
     $dlgOrKey,
+    $dlgDeepSeekKey,
     $dlgSeloraKey,
     $dlgExperientialKey,
     $dlgTokenHarborKey,
@@ -365,6 +378,7 @@ function openDialog() {
   $dlgKey.value = '';
   if ($dlgArKey) $dlgArKey.value = '';
   if ($dlgOrKey) $dlgOrKey.value = '';
+  if ($dlgDeepSeekKey) $dlgDeepSeekKey.value = '';
   if ($dlgSeloraKey) $dlgSeloraKey.value = '';
   if ($dlgExperientialKey) $dlgExperientialKey.value = '';
   if ($dlgArUser) $dlgArUser.value = getAgentRouterUserId();
@@ -513,7 +527,11 @@ async function saveProviderSettings() {
   const $accountResult = $id('dlg-provider-editor-result');
   const saveButton = $id('dlg-provider-editor-save');
   if (providerId === 'antigravity') {
-    showResult($accountResult, true, 'Antigravity настраивается через вход Google и пока не добавляется в аккаунты');
+    showResult(
+      $accountResult,
+      true,
+      'Antigravity настраивается через вход Google и пока не добавляется в аккаунты'
+    );
     return;
   }
   const credentials = selectedCredentialFields(providerId);
@@ -538,7 +556,12 @@ async function saveProviderSettings() {
       id: providerId,
       candidate: credentials.api_key,
       userId: credentials.user_id,
-      request: (path, payload) => providerRequest(path, { provider: { id: providerId, name: ACCOUNT_PROVIDER_LABELS[providerId] }, key: payload.key, userId: payload.userId }),
+      request: (path, payload) =>
+        providerRequest(path, {
+          provider: { id: providerId, name: ACCOUNT_PROVIDER_LABELS[providerId] },
+          key: payload.key,
+          userId: payload.userId,
+        }),
       readFlag: () => false,
       setLine: (line, isErr) => {
         checkPassed = !isErr;
@@ -554,7 +577,9 @@ async function saveProviderSettings() {
   try {
     const accountResult = (await listProviderAccounts()).accounts || [];
     const accountName = requestedAccountName || accountResult[0]?.name || 'default';
-    const existingAccount = accountResult.some(account => account.name.toLowerCase() === accountName.toLowerCase());
+    const existingAccount = accountResult.some(
+      account => account.name.toLowerCase() === accountName.toLowerCase()
+    );
     if (existingAccount) {
       await updateProviderAccount(accountName, { [providerId]: storedCredentials });
     } else {
@@ -640,12 +665,14 @@ async function saveLegacyProviderSettings() {
   const xkiroCandidate = $dlgKey.value.trim();
   const arCandidate = $dlgArKey ? $dlgArKey.value.trim() : '';
   const orCandidate = $dlgOrKey ? $dlgOrKey.value.trim() : '';
+  const deepseekCandidate = $dlgDeepSeekKey ? $dlgDeepSeekKey.value.trim() : '';
   const seloraCandidate = $dlgSeloraKey ? $dlgSeloraKey.value.trim() : '';
   const experientialCandidate = $dlgExperientialKey ? $dlgExperientialKey.value.trim() : '';
   const tokenharborCandidate = $dlgTokenHarborKey ? $dlgTokenHarborKey.value.trim() : '';
   if (xkiroCandidate) entries.xkiroKey = xkiroCandidate;
   if (arCandidate) entries.agentrouterKey = arCandidate;
   if (orCandidate) entries.openrouterKey = orCandidate;
+  if (deepseekCandidate) entries.deepseekKey = deepseekCandidate;
   if (seloraCandidate) entries.seloraKey = seloraCandidate;
   if (tokenharborCandidate) entries.tokenharborKey = tokenharborCandidate;
   if (experientialCandidate) entries.experientialKey = experientialCandidate;
@@ -661,6 +688,7 @@ async function saveLegacyProviderSettings() {
   $dlgKey.value = '';
   if ($dlgArKey) $dlgArKey.value = '';
   if ($dlgOrKey) $dlgOrKey.value = '';
+  if ($dlgDeepSeekKey) $dlgDeepSeekKey.value = '';
   if ($dlgSeloraKey) $dlgSeloraKey.value = '';
   if ($dlgExperientialKey) $dlgExperientialKey.value = '';
   if ($dlgTokenHarborKey) $dlgTokenHarborKey.value = '';
@@ -676,13 +704,15 @@ async function saveLegacyProviderSettings() {
       ? arCandidate
       : dlgProvider === 'openrouter'
         ? orCandidate
-        : dlgProvider === 'selora'
-          ? seloraCandidate
-          : dlgProvider === 'experiential'
-            ? experientialCandidate
-            : dlgProvider === 'tokenharbor'
-              ? tokenharborCandidate
-              : xkiroCandidate;
+        : dlgProvider === 'deepseek'
+          ? deepseekCandidate
+          : dlgProvider === 'selora'
+            ? seloraCandidate
+            : dlgProvider === 'experiential'
+              ? experientialCandidate
+              : dlgProvider === 'tokenharbor'
+                ? tokenharborCandidate
+                : xkiroCandidate;
   // antigravity: токен живёт на сервере — проверять в диалоге нечего
   await runProviderKeyCheck({
     id: dlgProvider,
@@ -830,6 +860,7 @@ const PROVIDER_LABEL = {
   xkiro: 'xKiro',
   agentrouter: 'AgentRouter',
   openrouter: 'OpenRouter',
+  deepseek: 'DeepSeek',
   selora: 'Selora',
   experiential: 'Experiential Labs',
   tokenharbor: 'Token Harbor',
@@ -860,6 +891,7 @@ export function initSettingsDialog() {
   $dlgProviderFields = $id('dlg-provider-form');
   $dlgArKey = $id('dlg-agentrouter-key');
   $dlgOrKey = $id('dlg-openrouter-key');
+  $dlgDeepSeekKey = $id('dlg-deepseek-key');
   $dlgSeloraKey = $id('dlg-selora-key');
   $dlgExperientialKey = $id('dlg-experiential-key');
   $dlgTokenHarborKey = $id('dlg-tokenharbor-key');
@@ -868,10 +900,12 @@ export function initSettingsDialog() {
   $dlgToggle = $id('dlg-toggle');
   $dlgArToggle = $id('dlg-agentrouter-toggle');
   $dlgOrToggle = $id('dlg-openrouter-toggle');
+  $dlgDeepSeekToggle = $id('dlg-deepseek-toggle');
   $dlgSeloraToggle = $id('dlg-selora-toggle');
   $dlgExperientialToggle = $id('dlg-experiential-toggle');
   on($id('dlg-tokenharbor-toggle'), 'click', () => {
-    if ($dlgTokenHarborKey) $dlgTokenHarborKey.type = $dlgTokenHarborKey.type === 'password' ? 'text' : 'password';
+    if ($dlgTokenHarborKey)
+      $dlgTokenHarborKey.type = $dlgTokenHarborKey.type === 'password' ? 'text' : 'password';
   });
   $dlgRemove = $id('dlg-remove');
   if (!$dlg) return; // диалог есть на всех страницах, но проверимся
@@ -915,6 +949,12 @@ export function initSettingsDialog() {
   // Показать/скрыть ключ OpenRouter
   on($dlgOrToggle, 'click', () => {
     if ($dlgOrKey) $dlgOrKey.type = $dlgOrKey.type === 'password' ? 'text' : 'password';
+  });
+
+  // Показать/скрыть ключ DeepSeek
+  on($dlgDeepSeekToggle, 'click', () => {
+    if ($dlgDeepSeekKey)
+      $dlgDeepSeekKey.type = $dlgDeepSeekKey.type === 'password' ? 'text' : 'password';
   });
 
   // Показать/скрыть ключ Selora
