@@ -83,10 +83,8 @@ const _DIALOG_HTML = `<dialog id="dlg" aria-labelledby="dlg-title">
     <div class="dlg-panel" id="dlg-panel-provider" role="tabpanel" aria-labelledby="dlg-tab-provider" tabindex="0">
     <div class="dlg-card">
       <div class="dlg-card-head dlg-omni-head">
-        <span class="dlg-card-icon" aria-hidden="true">${icon('plug')}</span>
         <div>
-          <h3 class="dlg-card-title">Провайдер</h3>
-          <p class="dlg-card-sub">Хранятся на сервере в зашифрованном виде (SQLite + AES-256-GCM)</p>
+          <h3 class="dlg-card-title">Провайдеры</h3>
         </div>
         <button type="button" id="dlg-provider-add" class="btn btn-primary dlg-card-action">+ Добавить</button>
       </div>
@@ -122,7 +120,7 @@ const _DIALOG_HTML = `<dialog id="dlg" aria-labelledby="dlg-title">
             <div class="dlg-ar-token">
               <label for="dlg-agentrouter-key">Access-токен</label>
               <div class="input-group">
-                <input type="password" id="dlg-agentrouter-key" placeholder="Токен из Security Settings" autocomplete="off">
+                <input type="password" id="dlg-agentrouter-key" autocomplete="off">
                 <button type="button" id="dlg-agentrouter-toggle" class="btn btn-ghost" aria-label="Показать/скрыть токен">${icon('eye')}</button>
               </div>
             </div>
@@ -137,11 +135,9 @@ const _DIALOG_HTML = `<dialog id="dlg" aria-labelledby="dlg-title">
             API-ключ (sk-…) не подходит: сайт принимает только access-токен.
           </p>
           <div class="dlg-ar-schedule">
-            <label for="dlg-agentrouter-releases">Окна сброса (UTC, через запятую)</label>
+            <label for="dlg-agentrouter-releases">Часы сброса (UTC)</label>
             <input type="text" id="dlg-agentrouter-releases" placeholder="2, 11" autocomplete="off" inputmode="numeric" spellcheck="false" aria-describedby="dlg-agentrouter-releases-hint">
-            <p class="hint" id="dlg-agentrouter-releases-hint">
-              Формат: часы 0–23 через запятую, напр. «2,11».
-            </p>
+            <p class="hint" id="dlg-agentrouter-releases-hint">Часы 0–23 через запятую.</p>
           </div>
         </div>
         <div id="dlg-openrouter-fields" hidden>
@@ -151,9 +147,8 @@ const _DIALOG_HTML = `<dialog id="dlg" aria-labelledby="dlg-title">
             <button type="button" id="dlg-openrouter-toggle" class="btn btn-ghost" aria-label="Показать/скрыть ключ">${icon('eye')}</button>
           </div>
           <p class="hint">
-            openrouter.ai → Keys → Create key. Один ключ используется и для
-            каталога моделей, и для «Обновить рейтинг» на странице Модели
-            (Artificial Analysis Engineering Index; для моделей вне него — Intelligence Index).
+            openrouter.ai → Keys → Create key. Ключ загружает каталог моделей
+            и рейтинг Artificial Analysis на странице «Модели».
           </p>
         </div>
         <div id="dlg-deepseek-fields" hidden>
@@ -193,9 +188,8 @@ const _DIALOG_HTML = `<dialog id="dlg" aria-labelledby="dlg-title">
             <button type="button" id="dlg-selora-toggle" class="btn btn-ghost" aria-label="Показать/скрыть ключ">${icon('eye')}</button>
           </div>
           <p class="hint">
-            selora.lol → Console → API Keys → Create key. Один ключ обслуживает
-            и каталог моделей, и статистику: план, баланс и окна расхода
-            (4-часовая сессия / неделя).
+            selora.lol → Console → API Keys → Create key. Ключ загружает
+            каталог моделей, план, баланс и расход за 4 часа и неделю.
           </p>
         </div>
         <div id="dlg-experiential-fields" hidden>
@@ -229,14 +223,13 @@ const _DIALOG_HTML = `<dialog id="dlg" aria-labelledby="dlg-title">
     <div class="dlg-panel" id="dlg-panel-omni" role="tabpanel" aria-labelledby="dlg-tab-omni" tabindex="0" hidden>
     <div class="dlg-card">
       <div class="dlg-card-head dlg-omni-head">
-        <span class="dlg-card-icon" aria-hidden="true">${icon('arrows-right-left')}</span>
         <div>
-          <h3 class="dlg-card-title">OmniRoute (Combo)</h3>
-          <p class="dlg-card-sub">Адрес и ключ Combo-панели</p>
+          <h3 class="dlg-card-title">OmniRoute</h3>
         </div>
         <button type="button" id="dlg-open-aliases" class="btn btn-ghost dlg-card-action">Настроить имена</button>
       </div>
-      <label for="dlg-omni-urls">URL (по одному на строку — панель выберет доступный)</label>
+      <label for="dlg-omni-urls">URL Combo-панели</label>
+      <p class="hint">Один адрес на строку. Панель использует первый доступный.</p>
       <textarea id="dlg-omni-urls" rows="3" placeholder="http://192.168.1.30:20128&#10;https://omni.example.com" autocomplete="off" spellcheck="false"></textarea>
       <label for="dlg-omni-key">API Key</label>
       <input type="password" id="dlg-omni-key" placeholder="sk-…" autocomplete="off">
@@ -249,10 +242,9 @@ const _DIALOG_HTML = `<dialog id="dlg" aria-labelledby="dlg-title">
     <div class="dlg-panel" id="dlg-panel-notifications" role="tabpanel" aria-labelledby="dlg-tab-notifications" tabindex="0" hidden>
     <div class="dlg-card">
       <div class="dlg-card-head">
-        <span class="dlg-card-icon" aria-hidden="true">${icon('bell')}</span>
         <div>
-          <h3 class="dlg-card-title">Уведомления</h3>
-          <p class="dlg-card-sub">Тост при достижении порога; пусто — не проверять</p>
+          <h3 class="dlg-card-title">Пороги уведомлений</h3>
+          <p class="dlg-card-sub">Пустое поле отключает проверку.</p>
         </div>
       </div>
       <div class="dlg-th">
@@ -317,10 +309,9 @@ const _DIALOG_HTML = `<dialog id="dlg" aria-labelledby="dlg-title">
       </div>
     <div class="dlg-card">
       <div class="dlg-card-head">
-        <span class="dlg-card-icon" aria-hidden="true">${icon('tag')}</span>
         <div>
           <h3 class="dlg-card-title">Сопоставление имён</h3>
-          <p class="dlg-card-sub">ID из OmniRoute → отображаемое имя</p>
+          <p class="dlg-card-sub">ID OmniRoute и отображаемое имя.</p>
         </div>
         <button type="button" id="dlg-alias-add" class="btn btn-ghost dlg-card-action">+ Добавить</button>
       </div>

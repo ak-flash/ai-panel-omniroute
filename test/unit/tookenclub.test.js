@@ -51,20 +51,22 @@ const MODELS = {
 };
 
 const ROUTES = {
-  '/balance': { body: { balance: 350.5, currency: 'RUB' } },
+  '/balance': { body: { balance: 7658716 } },
+  '/usage': { body: { today_tokens: 12340 } },
   '/models': { body: MODELS },
 };
 
-test('tookenclub: getUsage читает /balance и отдаёт валюту', async () => {
+test('tookenclub: getUsage читает /balance и отдаёт остаток токенов', async () => {
   const mock = await startTookenUpstream({ routes: ROUTES });
   try {
     const p = createTookenClubProvider({ url: mock.url });
     const r = await p.getUsage('sk-1');
     assert.equal(r.status, 200);
-    assert.equal(r.data.wallet.balance_usd, 350.5);
-    assert.equal(r.data.wallet.currency, 'RUB');
-    assert.equal(r.data.plan, 'RUB');
+    assert.equal(r.data.wallet.balance_tokens, 7658716);
+    assert.equal(r.data.plan, 'токены');
+    assert.equal(r.data.today_tokens, 12340);
     assert.deepEqual(r.data.windows, []);
+    assert.equal(mock.seen[1].url, '/usage');
     assert.equal(mock.seen[0].url, '/balance');
     assert.equal(mock.seen[0].auth, 'Bearer sk-1');
   } finally {
@@ -82,7 +84,51 @@ test('tookenclub: getUsage без распознаваемого /balance счи
     assert.equal(r.status, 200);
     assert.equal(r.data.wallet, undefined);
     assert.equal(r.data.models_count, 3);
-    assert.equal(mock.seen[1].url, '/models');
+    assert.equal(mock.seen[1].url, '/usage');
+    assert.equal(mock.seen[2].url, '/models');
+  } finally {
+    await mock.close();
+  }
+});
+
+test('tookenclub: getUsage суммирует токены только за сегодня', async () => {
+  const today = new Date().toISOString().slice(0, 10);
+  const mock = await startTookenUpstream({
+    routes: {
+      '/balance': { body: { balance: 7658716 } },
+      '/usage': {
+        body: {
+          data: [
+            { date: today, prompt_tokens: 1000, completion_tokens: 2340 },
+            { date: '2020-01-01', total_tokens: 999999 },
+          ],
+        },
+      },
+    },
+  });
+  try {
+    const p = createTookenClubProvider({ url: mock.url });
+    const r = await p.getUsage('sk-1');
+    assert.equal(r.status, 200);
+    assert.equal(r.data.today_tokens, 3340);
+  } finally {
+    await mock.close();
+  }
+});
+
+test('tookenclub: ошибка /usage не скрывает баланс', async () => {
+  const mock = await startTookenUpstream({
+    routes: {
+      '/balance': { body: { balance: 7658716 } },
+      '/usage': { code: 500, body: { error: 'temporary' } },
+    },
+  });
+  try {
+    const p = createTookenClubProvider({ url: mock.url });
+    const r = await p.getUsage('sk-1');
+    assert.equal(r.status, 200);
+    assert.equal(r.data.wallet.balance_tokens, 7658716);
+    assert.equal(r.data.today_tokens, null);
   } finally {
     await mock.close();
   }
@@ -163,7 +209,8 @@ test('tookenclub: usage/models через сервер, hasTookenclubKey в /api
       ['tookenclub']
     );
     const usage = await (await fetch(panel.base + '/api/providers/tookenclub/usage')).json();
-    assert.equal(usage.wallet.balance_usd, 350.5);
+    assert.equal(usage.wallet.balance_tokens, 7658716);
+    assert.equal(usage.today_tokens, 12340);
     const models = await (await fetch(panel.base + '/api/providers/tookenclub/models')).json();
     assert.equal(models.data[0].id, 'deepseek/deepseek-v4.1-flash-1017-uncensored');
     assert.equal(mock.seen[0].auth, 'Bearer sk-store');

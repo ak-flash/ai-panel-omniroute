@@ -2,8 +2,9 @@ import { test, expect } from '@playwright/test';
 import { configResponse, mockCombos, waitForBoot } from './mock-api.js';
 
 const TOOKEN_BALANCE = {
-  plan: 'RUB',
-  wallet: { balance_usd: 350.5, currency: 'RUB' },
+  plan: 'токены',
+  wallet: { balance_tokens: 7658716 },
+  today_tokens: 12340,
   windows: [],
 };
 
@@ -49,7 +50,7 @@ async function mockDashboard(
 }
 
 test.describe('Главная: карточка Tooken Club', () => {
-  test('показывает баланс с валютой, если провайдер его вернул', async ({ page }) => {
+  test('показывает остаток токенов в компактном формате', async ({ page }) => {
     await mockDashboard(page);
     await page.goto('/');
     await waitForBoot(page);
@@ -60,9 +61,11 @@ test.describe('Главная: карточка Tooken Club', () => {
       'href',
       'https://tooken.club/dashboard'
     );
-    await expect(page.locator('#tookenclub-balance')).toHaveText('350,50 ₽');
-    await expect(page.locator('#tookenclub-currency')).toHaveText('RUB');
+    await expect(page.locator('#tookenclub-balance')).toHaveText('7,66 млн');
+    await expect(page.locator('#tookenclub-today-stat')).toBeVisible();
+    await expect(page.locator('#tookenclub-today')).toHaveText('12,34 тыс.');
     await expect(page.locator('#tookenclub-balance-stat')).toBeVisible();
+    await expect(page.locator('#tookenclub-today-stat')).toBeVisible();
     await expect(page.locator('#tookenclub-models-stat')).toBeHidden();
     await expect(page.locator('#tookenclub-error')).toBeHidden();
   });
@@ -77,7 +80,7 @@ test.describe('Главная: карточка Tooken Club', () => {
     await expect(page.locator('#tookenclub-models')).toHaveText('24');
     await expect(page.locator('#tookenclub-models-stat')).toBeVisible();
     await expect(page.locator('#tookenclub-balance-stat')).toBeHidden();
-    await expect(page.locator('#tookenclub-currency')).toBeHidden();
+    await expect(page.locator('#tookenclub-today-stat')).toBeHidden();
   });
 
   test('скрыта, когда ключ Tooken Club не задан', async ({ page }) => {
