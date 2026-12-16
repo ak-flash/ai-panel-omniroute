@@ -54,7 +54,7 @@ function toNumber(value) {
   return Number.isFinite(n) ? n : null;
 }
 
-/** Баланс из ответа /balance в разных вариантах вложенности. */
+/** Остаток токенов из ответа /balance в разных вариантах вложенности. */
 function parseBalance(data) {
   const root =
     data &&
@@ -66,20 +66,16 @@ function parseBalance(data) {
       : data && typeof data === 'object'
         ? data
         : {};
-  const balance = toNumber(
+  return toNumber(
     root.balance ??
-      root.balance_usd ??
+      root.tokens ??
+      root.token_balance ??
       root.available ??
       root.remaining ??
       root.amount ??
       root.credits ??
       root.total_balance
   );
-  const currency =
-    typeof (root.currency ?? root.currency_code) === 'string'
-      ? String(root.currency ?? root.currency_code).trim() || null
-      : null;
-  return { balance, currency };
 }
 
 function createTookenClubProvider(config = {}) {
@@ -106,13 +102,13 @@ function createTookenClubProvider(config = {}) {
     const balanceResult = await apiGet('/balance', key);
     if (balanceResult.status === 401) return { status: 401, data: { ...UNAUTHORIZED } };
     if (balanceResult.status === 200) {
-      const { balance, currency } = parseBalance(balanceResult.data);
+      const balance = parseBalance(balanceResult.data);
       if (balance != null) {
         return {
           status: 200,
           data: {
-            plan: currency,
-            wallet: { balance_usd: balance, currency },
+            plan: 'токены',
+            wallet: { balance_tokens: balance },
             windows: [],
           },
         };

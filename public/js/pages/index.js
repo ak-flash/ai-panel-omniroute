@@ -486,21 +486,6 @@ const loadDeepSeekCard = createWalletCard({
 
 /* ---------- Tooken Club: баланс или каталог моделей на главной ---------- */
 
-function formatTookenBalance(wallet) {
-  const value = Number((wallet || {}).balance_usd);
-  if (!Number.isFinite(value)) return '—';
-  const cur = String((wallet || {}).currency || '').trim();
-  const upper = cur.toUpperCase();
-  if (upper === 'USD' || cur === '$') return fmtUsd(value);
-  const text = value.toLocaleString('ru-RU', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
-  if (upper === 'RUB' || cur === '₽') return text + ' ₽';
-  if (upper === 'EUR' || cur === '€') return '€' + text;
-  return cur ? text + ' ' + cur : text;
-}
-
 function renderTookenClubCard(data) {
   const $card = $id('tookenclub-card');
   if (!$card) return;
@@ -508,24 +493,21 @@ function renderTookenClubCard(data) {
   const $err = $id('tookenclub-error');
   if ($err) $err.hidden = true;
 
+  // /balance возвращает остаток в токенах, а не денежную сумму
   const wallet = data.wallet || null;
-  const rawBalance = wallet ? Number(wallet.balance_usd) : NaN;
+  const rawBalance = wallet ? Number(wallet.balance_tokens) : NaN;
   const hasBalance = Number.isFinite(rawBalance);
   const $balanceStat = $id('tookenclub-balance-stat');
   if ($balanceStat) $balanceStat.hidden = !hasBalance;
-  const $currency = $id('tookenclub-currency');
   if (hasBalance) {
     const $balance = $id('tookenclub-balance');
-    if ($balance) $balance.textContent = formatTookenBalance(wallet);
-    const cur = String(wallet.currency || '')
-      .trim()
-      .toUpperCase();
-    if ($currency) {
-      $currency.textContent = cur;
-      $currency.hidden = !cur;
+    if ($balance) {
+      $balance.textContent = new Intl.NumberFormat('ru-RU', {
+        notation: 'compact',
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      }).format(rawBalance);
     }
-  } else if ($currency) {
-    $currency.hidden = true;
   }
 
   const rawModels = Number(data.models_count);

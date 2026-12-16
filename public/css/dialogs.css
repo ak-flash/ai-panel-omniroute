@@ -124,6 +124,10 @@ dialog {
   line-height: 1.45;
 }
 
+.dlg-provider-editor .input-group + .hint {
+  margin-top: 8px;
+}
+
 @media (max-width: 560px) {
   .dlg-provider-editor {
     width: 100vw;
