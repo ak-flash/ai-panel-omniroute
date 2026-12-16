@@ -12,7 +12,7 @@
 //     сравнение в lookup делается case-insensitive.
 //   - provider_id — фиксированный список из src/provider-descriptors.js
 //     (xkiro, agentrouter, openrouter, deepseek, selora, experiential,
-//     omniroute, antigravity).
+//     tokenharbor, tookenclub, omniroute, antigravity).
 //   - credential_type — внутренний тег (api_key, oauth_refresh, url_key_pair,
 //     user_id) для будущего расширения.
 //   - encrypted_value — то же представление v1:<iv>:<tag>:<data>, что и kv.
@@ -172,6 +172,7 @@ function accountToPublicView(name, byProvider, createdAt, updatedAt) {
     hasSelora: Boolean(byProvider.selora),
     hasExperiential: Boolean(byProvider.experiential),
     hasTokenharbor: Boolean(byProvider.tokenharbor),
+    hasTookenclub: Boolean(byProvider.tookenclub),
     hasOmniroute: Boolean(byProvider.omniroute),
     hasAntigravity: Boolean(byProvider.antigravity),
   };

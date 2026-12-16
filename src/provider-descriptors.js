@@ -116,6 +116,16 @@ const DESCRIPTORS = {
     authScheme: 'authorization',
     capabilities: { windows: true, models: true, balance: false },
   },
+  tookenclub: {
+    id: 'tookenclub',
+    name: 'Tooken Club',
+    site: 'https://tooken.club',
+    storeKey: 'tookenclubKey',
+    credentials: [{ field: 'api_key', storeKey: 'tookenclubKey' }],
+    apiKeyHeader: true,
+    authScheme: 'authorization',
+    capabilities: { windows: false, models: true, balance: true },
+  },
 
   // Служебные провайдеры: у них нет публичного API-адаптера, но есть
   // учётные данные в том же хранилище.

@@ -178,10 +178,11 @@ pm2 restart ai-panel --update-env
 | **Selora**            | План, баланс кошелька, окна расхода (4-часовая сессия / неделя); каталог моделей с ценами за 1M токенов                                                                         | API-ключ (`sk-gw-…`), `x-api-key`             | `FACTORIES` (реестр)                          |
 | **Experiential Labs** | Баланс кредитов, расход и число запросов за сегодня (UTC); каталог моделей с ценами                                                                                             | API-ключ, `Authorization: Bearer`             | `FACTORIES` (реестр)                          |
 | **Token Harbor**      | Недельная квота аккаунта и каталог моделей OpenAI-совместимого gateway                                                                                                          | API-ключ, `Authorization: Bearer`             | `FACTORIES` (реестр)                          |
+| **Tooken Club**       | Баланс аккаунта (если доступен) или число моделей и каталог OpenAI-совместимого gateway                                                                                         | API-ключ, `Authorization: Bearer`             | `FACTORIES` (реестр)                          |
 | **Antigravity**       | Квоты Google AI Pro по моделям + групповые окна (5 ч / неделя)                                                                                                                  | Google OAuth (refresh-token)                  | Отдельный сервис `src/antigravity-service.js` |
 | **OmniRoute**         | Combo: список, targets, порядок; последние combo-запросы и реальная модель                                                                                                      | Management-ключ (Bearer)                      | Прокси `src/routes/omniroute.js`              |
 
-xKiro, AgentRouter, OpenRouter, DeepSeek, Selora и Experiential Labs — вшитые провайдеры реестра (селектор в шапке, `/proxy/{id}/…`); Antigravity и OmniRoute подключаются отдельно через ⚙ Настройки.
+xKiro, AgentRouter, OpenRouter, DeepSeek, Selora, Experiential Labs, Token Harbor и Tooken Club — вшитые провайдеры реестра (селектор в шапке, `/proxy/{id}/…`); Antigravity и OmniRoute подключаются отдельно через ⚙ Настройки.
 
 Логика работы с API конкретного провайдера — фабрика адаптера в каталоге `providers/`:
 
@@ -197,6 +198,8 @@ flowchart TD
     R --> DS[DeepSeek]
     R --> SEL[Selora]
     R --> EXP[Experiential Labs]
+    R --> TH[Token Harbor]
+    R --> TC[Tooken Club]
     S --> G[Antigravity и Google OAuth]
     S --> OM[OmniRoute]
     S --> V[src/store]
@@ -209,6 +212,7 @@ flowchart TD
 - `providers/deepseek.js` — `createDeepSeekProvider(config)`: `getUsage(key)` читает остаток `GET /user/balance`, `getModels(key)` — каталог `GET /models`; авторизация `Authorization: Bearer <ключ>`
 - `providers/selora.js` — `createSeloraProvider(config)`: `getUsage(key)` собирает профиль `GET /v1/me` и окна расхода `GET /v1/me/windows` (сессия 4 ч / неделя, фолбэк на окна из профиля), `getModels(key)` — каталог `GET /v1/models` без авторизации; авторизация `x-api-key <ключ>`
 - `providers/experiential.js` — `createExperientialProvider(config)`: `getUsage(key)` — кредиты `GET /api/v1/credits` и дневной расход `GET /api/gateway/usage/daily`, `getModels(key)` — каталог `GET /api/models`; авторизация `Authorization: Bearer <ключ>`
+- `providers/tookenclub.js` — `createTookenClubProvider(config)`: `getUsage(key)` читает `GET /balance` (терпимо к формату, при недоступности считает модели `GET /models`), `getModels(key)` — каталог `GET /models`; авторизация `Authorization: Bearer <ключ>`
 - `providers/antigravity.js` — `createAntigravityProvider(config)`: `getQuota({token, project})` и `getQuotaSummary({token, project})` для квот Google AI Pro; токен берётся из OAuth-flow, а не из ключа. В `FACTORIES` не входит — адаптер использует `src/antigravity-service.js`
 - `providers/google-oauth.js` — `createGoogleOauth(config)`: `exchangeCode(…)` (обмен одноразового кода после входа) и `refresh(…)` (автообновление access-token по refresh-token)
 - `providers/index.js` — реестр: `FACTORIES` (id → фабрика) и `loadProviders()`, возвращает список вшитых адаптеров
@@ -313,6 +317,8 @@ Access token хранится в памяти, refresh token — в encrypted st
 | `GET https://openrouter.ai/api/v1/models`                                      | Каталог моделей OpenRouter с ценами и контекстом                                             | Бесплатно        |
 | `GET https://api.deepseek.com/user/balance`                                    | Баланс аккаунта DeepSeek (нужен `Authorization: Bearer <ключ>`)                              | Бесплатно        |
 | `GET https://api.deepseek.com/models`                                          | Каталог моделей DeepSeek                                                                     | Бесплатно        |
+| `GET https://tooken.club/v1/balance`                                           | Баланс аккаунта Tooken Club (нужен `Authorization: Bearer <ключ>`)                           | Бесплатно        |
+| `GET https://tooken.club/v1/models`                                            | Каталог моделей Tooken Club                                                                  | Бесплатно        |
 | `GET {omniUrl}/api/combos`                                                     | Список всех combo OmniRoute                                                                  | —                |
 | `GET {omniUrl}/api/combos/{id}`                                                | Детали combo (targets, strategy)                                                             | —                |
 | `PUT {omniUrl}/api/combos/{id}`                                                | Обновить combo (перестановка targets)                                                        | —                |

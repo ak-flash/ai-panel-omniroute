@@ -484,6 +484,71 @@ const loadDeepSeekCard = createWalletCard({
   render: renderDeepSeekCard,
 });
 
+/* ---------- Tooken Club: баланс или каталог моделей на главной ---------- */
+
+function formatTookenBalance(wallet) {
+  const value = Number((wallet || {}).balance_usd);
+  if (!Number.isFinite(value)) return '—';
+  const cur = String((wallet || {}).currency || '').trim();
+  const upper = cur.toUpperCase();
+  if (upper === 'USD' || cur === '$') return fmtUsd(value);
+  const text = value.toLocaleString('ru-RU', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+  if (upper === 'RUB' || cur === '₽') return text + ' ₽';
+  if (upper === 'EUR' || cur === '€') return '€' + text;
+  return cur ? text + ' ' + cur : text;
+}
+
+function renderTookenClubCard(data) {
+  const $card = $id('tookenclub-card');
+  if (!$card) return;
+  $card.hidden = false;
+  const $err = $id('tookenclub-error');
+  if ($err) $err.hidden = true;
+
+  const wallet = data.wallet || null;
+  const rawBalance = wallet ? Number(wallet.balance_usd) : NaN;
+  const hasBalance = Number.isFinite(rawBalance);
+  const $balanceStat = $id('tookenclub-balance-stat');
+  if ($balanceStat) $balanceStat.hidden = !hasBalance;
+  const $currency = $id('tookenclub-currency');
+  if (hasBalance) {
+    const $balance = $id('tookenclub-balance');
+    if ($balance) $balance.textContent = formatTookenBalance(wallet);
+    const cur = String(wallet.currency || '')
+      .trim()
+      .toUpperCase();
+    if ($currency) {
+      $currency.textContent = cur;
+      $currency.hidden = !cur;
+    }
+  } else if ($currency) {
+    $currency.hidden = true;
+  }
+
+  const rawModels = Number(data.models_count);
+  const hasModels = data.models_count != null && Number.isFinite(rawModels);
+  const $modelsStat = $id('tookenclub-models-stat');
+  if ($modelsStat) $modelsStat.hidden = !hasModels;
+  if (hasModels) {
+    const $models = $id('tookenclub-models');
+    if ($models) $models.textContent = String(rawModels);
+  }
+}
+
+const loadTookenClubCard = createWalletCard({
+  id: 'tookenclub',
+  name: 'Tooken Club',
+  cardId: 'tookenclub-card',
+  errorPrefix: 'Не удалось получить данные Tooken Club',
+  errorId: 'tookenclub-error',
+  hasKey: () => hasProviderKey('tookenclub'),
+  isActive: () => isActiveProvider('tookenclub'),
+  render: renderTookenClubCard,
+});
+
 /* ---------- Selora: карточка баланса и окон на главной ---------- */
 
 function renderSeloraCard(data) {
@@ -738,6 +803,7 @@ export async function init() {
     loadAgentRouterCard();
     loadOpenRouterCard();
     loadDeepSeekCard();
+    loadTookenClubCard();
     loadSeloraCard();
     loadExperientialCard();
     loadTokenHarborCard();
@@ -760,6 +826,7 @@ export async function init() {
   loadAgentRouterCard();
   loadOpenRouterCard();
   loadDeepSeekCard();
+  loadTookenClubCard();
   loadSeloraCard();
   loadExperientialCard();
   loadTokenHarborCard();
@@ -773,6 +840,7 @@ function refreshAll() {
   loadAgentRouterCard();
   loadOpenRouterCard();
   loadDeepSeekCard();
+  loadTookenClubCard();
   loadSeloraCard();
   loadExperientialCard();
   loadTokenHarborCard();

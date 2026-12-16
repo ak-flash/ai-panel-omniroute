@@ -36,11 +36,10 @@
   flex-basis: max(calc((100% - 16px) / 2), min(100%, 300px));
 }
 
-/* Selora: ширина гибкая по содержимому, статистика в одной строке без переноса */
-@media (width > 900px) {
-  .provider-cards > #selora-card.provider-card-wide {
-    flex: 1 1 auto;
-  }
+/* Selora: гибкая ширина, как у остальных карточек. Убираем wide-базис в полстроки,
+   чтобы после перетаскивания три маленькие карточки помещались в один ряд. */
+.provider-cards > #selora-card.provider-card-wide {
+  flex: 1 1 max(calc((100% - 32px) / 3), min(100%, 300px));
 }
 
 .provider-cards > .provider-card-full {

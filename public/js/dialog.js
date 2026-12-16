@@ -60,6 +60,7 @@ let $dlg,
   $dlgSeloraKey,
   $dlgExperientialKey,
   $dlgTokenHarborKey,
+  $dlgTookenclubKey,
   $dlgArUser,
   $dlgArReleases,
   $dlgToggle,
@@ -153,6 +154,7 @@ function renderDlgProviderFields() {
   const $selora = $id('dlg-selora-fields');
   const $experiential = $id('dlg-experiential-fields');
   const $tokenharbor = $id('dlg-tokenharbor-fields');
+  const $tookenclub = $id('dlg-tookenclub-fields');
   const $ag = $id('dlg-ag-fields');
   if ($xkiro) $xkiro.hidden = v !== 'xkiro';
   if ($ar) $ar.hidden = v !== 'agentrouter';
@@ -161,6 +163,7 @@ function renderDlgProviderFields() {
   if ($selora) $selora.hidden = v !== 'selora';
   if ($experiential) $experiential.hidden = v !== 'experiential';
   if ($tokenharbor) $tokenharbor.hidden = v !== 'tokenharbor';
+  if ($tookenclub) $tookenclub.hidden = v !== 'tookenclub';
   if ($ag) $ag.hidden = v !== 'antigravity';
   // У Antigravity в диалоге нет ключа: токен задаётся входом через Google,
   // поэтому «Проверить и сохранить» и «Удалить ключ» здесь не показываем
@@ -211,6 +214,7 @@ const ACCOUNT_PROVIDER_LABELS = {
   selora: 'Selora',
   experiential: 'Experiential Labs',
   tokenharbor: 'Token Harbor',
+  tookenclub: 'Tooken Club',
   antigravity: 'Antigravity',
 };
 
@@ -231,6 +235,7 @@ function selectedCredentialFields(provider) {
     selora: $dlgSeloraKey,
     experiential: $dlgExperientialKey,
     tokenharbor: $dlgTokenHarborKey,
+    tookenclub: $dlgTookenclubKey,
   }[provider];
   return { api_key: key?.value.trim() || '' };
 }
@@ -331,6 +336,7 @@ function resetProviderEditorFields() {
     $dlgSeloraKey,
     $dlgExperientialKey,
     $dlgTokenHarborKey,
+    $dlgTookenclubKey,
     $id('dlg-ag-paste'),
   ]) {
     if (input) input.value = '';
@@ -381,6 +387,8 @@ function openDialog() {
   if ($dlgDeepSeekKey) $dlgDeepSeekKey.value = '';
   if ($dlgSeloraKey) $dlgSeloraKey.value = '';
   if ($dlgExperientialKey) $dlgExperientialKey.value = '';
+  if ($dlgTokenHarborKey) $dlgTokenHarborKey.value = '';
+  if ($dlgTookenclubKey) $dlgTookenclubKey.value = '';
   if ($dlgArUser) $dlgArUser.value = getAgentRouterUserId();
   if ($dlgArReleases) {
     // Легаси-значение 'hide' (от промежуточной версии) показываем как пустое
@@ -669,6 +677,7 @@ async function saveLegacyProviderSettings() {
   const seloraCandidate = $dlgSeloraKey ? $dlgSeloraKey.value.trim() : '';
   const experientialCandidate = $dlgExperientialKey ? $dlgExperientialKey.value.trim() : '';
   const tokenharborCandidate = $dlgTokenHarborKey ? $dlgTokenHarborKey.value.trim() : '';
+  const tookenclubCandidate = $dlgTookenclubKey ? $dlgTookenclubKey.value.trim() : '';
   if (xkiroCandidate) entries.xkiroKey = xkiroCandidate;
   if (arCandidate) entries.agentrouterKey = arCandidate;
   if (orCandidate) entries.openrouterKey = orCandidate;
@@ -676,6 +685,7 @@ async function saveLegacyProviderSettings() {
   if (seloraCandidate) entries.seloraKey = seloraCandidate;
   if (tokenharborCandidate) entries.tokenharborKey = tokenharborCandidate;
   if (experientialCandidate) entries.experientialKey = experientialCandidate;
+  if (tookenclubCandidate) entries.tookenclubKey = tookenclubCandidate;
 
   const $res = $id('dlg-result-provider');
   const saved = await saveSettings(entries);
@@ -692,6 +702,7 @@ async function saveLegacyProviderSettings() {
   if ($dlgSeloraKey) $dlgSeloraKey.value = '';
   if ($dlgExperientialKey) $dlgExperientialKey.value = '';
   if ($dlgTokenHarborKey) $dlgTokenHarborKey.value = '';
+  if ($dlgTookenclubKey) $dlgTookenclubKey.value = '';
   // Перечитываем /api/config: флаги has*Key у провайдеров обновились,
   // иначе страница до перезагрузки считала, что ключа нет (P3-7)
   await refreshProviderFlags();
@@ -712,7 +723,9 @@ async function saveLegacyProviderSettings() {
               ? experientialCandidate
               : dlgProvider === 'tokenharbor'
                 ? tokenharborCandidate
-                : xkiroCandidate;
+                : dlgProvider === 'tookenclub'
+                  ? tookenclubCandidate
+                  : xkiroCandidate;
   // antigravity: токен живёт на сервере — проверять в диалоге нечего
   await runProviderKeyCheck({
     id: dlgProvider,
@@ -854,6 +867,7 @@ const PROVIDER_KEY_FIELD = {
   selora: 'seloraKey',
   experiential: 'experientialKey',
   tokenharbor: 'tokenharborKey',
+  tookenclub: 'tookenclubKey',
 };
 
 const PROVIDER_LABEL = {
@@ -864,6 +878,7 @@ const PROVIDER_LABEL = {
   selora: 'Selora',
   experiential: 'Experiential Labs',
   tokenharbor: 'Token Harbor',
+  tookenclub: 'Tooken Club',
 };
 
 async function removeDialogKey() {
@@ -895,6 +910,7 @@ export function initSettingsDialog() {
   $dlgSeloraKey = $id('dlg-selora-key');
   $dlgExperientialKey = $id('dlg-experiential-key');
   $dlgTokenHarborKey = $id('dlg-tokenharbor-key');
+  $dlgTookenclubKey = $id('dlg-tookenclub-key');
   $dlgArUser = $id('dlg-agentrouter-user');
   $dlgArReleases = $id('dlg-agentrouter-releases');
   $dlgToggle = $id('dlg-toggle');
@@ -906,6 +922,11 @@ export function initSettingsDialog() {
   on($id('dlg-tokenharbor-toggle'), 'click', () => {
     if ($dlgTokenHarborKey)
       $dlgTokenHarborKey.type = $dlgTokenHarborKey.type === 'password' ? 'text' : 'password';
+  });
+
+  on($id('dlg-tookenclub-toggle'), 'click', () => {
+    if ($dlgTookenclubKey)
+      $dlgTookenclubKey.type = $dlgTookenclubKey.type === 'password' ? 'text' : 'password';
   });
   $dlgRemove = $id('dlg-remove');
   if (!$dlg) return; // диалог есть на всех страницах, но проверимся

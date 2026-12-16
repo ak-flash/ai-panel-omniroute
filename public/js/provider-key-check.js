@@ -100,6 +100,18 @@ export const PROVIDER_KEY_CHECKS = {
     planPrefix: ' · план: ',
     hint401: ' — проверьте ключ',
   },
+  tookenclub: {
+    label: 'Tooken Club',
+    noun: 'ключ',
+    nounGenitive: 'ключа',
+    hasKeyFlag: 'hasTookenclubKey',
+    logTag: '[Tooken Club]',
+    requestProvider: { id: 'tookenclub', name: 'Tooken Club' },
+    usesUserId: false,
+    showsBalance: false,
+    planPrefix: null,
+    hint401: null,
+  },
   experiential: {
     label: 'Experiential Labs',
     noun: 'ключ',

@@ -106,6 +106,7 @@ const _DIALOG_HTML = `<dialog id="dlg" aria-labelledby="dlg-title">
             <option value="selora">Selora</option>
             <option value="experiential">Experiential Labs</option>
             <option value="tokenharbor">Token Harbor</option>
+            <option value="tookenclub">Tooken Club</option>
             <option value="antigravity">Antigravity</option>
           </select>
         </div>
@@ -173,6 +174,17 @@ const _DIALOG_HTML = `<dialog id="dlg" aria-labelledby="dlg-title">
             <button type="button" id="dlg-tokenharbor-toggle" class="btn btn-ghost" aria-label="Показать/скрыть ключ">${icon('eye')}</button>
           </div>
           <p class="hint">tokenharbor.ai → API keys. Ключ используется для каталога моделей и квоты.</p>
+        </div>
+        <div id="dlg-tookenclub-fields" hidden>
+          <label for="dlg-tookenclub-key">API-ключ</label>
+          <div class="input-group">
+            <input type="password" id="dlg-tookenclub-key" placeholder="sk-…" autocomplete="off">
+            <button type="button" id="dlg-tookenclub-toggle" class="btn btn-ghost" aria-label="Показать/скрыть ключ">${icon('eye')}</button>
+          </div>
+          <p class="hint">
+            tooken.club → Кабинет → API-ключи. OpenAI-совместимый gateway:
+            каталог моделей и запросы через https://tooken.club/v1.
+          </p>
         </div>
         <div id="dlg-selora-fields" hidden>
           <label for="dlg-selora-key">API-ключ</label>

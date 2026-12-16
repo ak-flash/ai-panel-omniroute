@@ -1,0 +1,100 @@
+import { test, expect } from '@playwright/test';
+import { configResponse, mockCombos, waitForBoot } from './mock-api.js';
+
+const TOOKEN_BALANCE = {
+  plan: 'RUB',
+  wallet: { balance_usd: 350.5, currency: 'RUB' },
+  windows: [],
+};
+
+const TOOKEN_MODELS = {
+  plan: null,
+  windows: [],
+  models_count: 24,
+};
+
+async function mockDashboard(
+  page,
+  { hasKey = true, usage = TOOKEN_BALANCE, usageStatus = 200 } = {}
+) {
+  const config = configResponse({
+    hasTookenclubKey: hasKey,
+    providers: [
+      { id: 'xkiro', name: 'xKiro', hasKey: true },
+      { id: 'tookenclub', name: 'Tooken Club', hasKey },
+    ],
+  });
+  await page.route('**/api/config', route =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(config),
+    })
+  );
+  await page.route('**/api/providers/xkiro/usage', route =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ plan: 'pro', wallet: { balance_usd: 82.31 } }),
+    })
+  );
+  await page.route('**/api/providers/tookenclub/usage', route =>
+    route.fulfill({
+      status: usageStatus,
+      contentType: 'application/json',
+      body: JSON.stringify(usage),
+    })
+  );
+  await mockCombos(page, []);
+}
+
+test.describe('Главная: карточка Tooken Club', () => {
+  test('показывает баланс с валютой, если провайдер его вернул', async ({ page }) => {
+    await mockDashboard(page);
+    await page.goto('/');
+    await waitForBoot(page);
+
+    const card = page.locator('#tookenclub-card');
+    await expect(card).toBeVisible();
+    await expect(card.locator('.provider-site-link')).toHaveAttribute(
+      'href',
+      'https://tooken.club/dashboard'
+    );
+    await expect(page.locator('#tookenclub-balance')).toHaveText('350,50 ₽');
+    await expect(page.locator('#tookenclub-currency')).toHaveText('RUB');
+    await expect(page.locator('#tookenclub-balance-stat')).toBeVisible();
+    await expect(page.locator('#tookenclub-models-stat')).toBeHidden();
+    await expect(page.locator('#tookenclub-error')).toBeHidden();
+  });
+
+  test('показывает число моделей, если баланс недоступен', async ({ page }) => {
+    await mockDashboard(page, { usage: TOOKEN_MODELS });
+    await page.goto('/');
+    await waitForBoot(page);
+
+    const card = page.locator('#tookenclub-card');
+    await expect(card).toBeVisible();
+    await expect(page.locator('#tookenclub-models')).toHaveText('24');
+    await expect(page.locator('#tookenclub-models-stat')).toBeVisible();
+    await expect(page.locator('#tookenclub-balance-stat')).toBeHidden();
+    await expect(page.locator('#tookenclub-currency')).toBeHidden();
+  });
+
+  test('скрыта, когда ключ Tooken Club не задан', async ({ page }) => {
+    await mockDashboard(page, { hasKey: false });
+    await page.goto('/');
+    await waitForBoot(page);
+    await expect(page.locator('#tookenclub-card')).toBeHidden();
+  });
+
+  test('показывает ошибку, если API вернул 401', async ({ page }) => {
+    await mockDashboard(page, {
+      usage: { error: 'unauthorized', message: 'Неверный ключ' },
+      usageStatus: 401,
+    });
+    await page.goto('/');
+    await waitForBoot(page);
+    await expect(page.locator('#tookenclub-card')).toBeVisible();
+    await expect(page.locator('#tookenclub-error')).toContainText('Неверный ключ');
+  });
+});

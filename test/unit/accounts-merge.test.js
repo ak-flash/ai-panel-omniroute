@@ -18,6 +18,7 @@ test('PROVIDER_IDS содержит ожидаемых провайдеров', 
     'openrouter',
     'selora',
     'tokenharbor',
+    'tookenclub',
     'xkiro',
   ]);
 });

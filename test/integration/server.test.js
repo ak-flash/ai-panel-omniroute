@@ -614,6 +614,7 @@ test('CLI: node server.js поднимается, отдаёт /api/config и к
         { id: 'selora', name: 'Selora' },
         { id: 'experiential', name: 'Experiential Labs' },
         { id: 'tokenharbor', name: 'Token Harbor' },
+        { id: 'tookenclub', name: 'Tooken Club' },
       ]
     );
     // Хранилище свежее и изолированное: ключей нет ни у одного провайдера

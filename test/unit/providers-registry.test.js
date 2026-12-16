@@ -9,10 +9,11 @@ const { loadProviders } = require('../../providers');
 
 test('вшитый список провайдеров', () => {
   const list = loadProviders();
-  assert.equal(list.length, 7);
+  assert.equal(list.length, 8);
 
   // xKiro — первый, активный по умолчанию
-  const [xkiro, agentrouter, openrouter, deepseek, selora, experiential, tokenharbor] = list;
+  const [xkiro, agentrouter, openrouter, deepseek, selora, experiential, tokenharbor, tookenclub] =
+    list;
   assert.equal(xkiro.id, 'xkiro');
   assert.equal(xkiro.name, 'xKiro');
   assert.equal(xkiro.upstream, 'https://api.xkiro.com');
@@ -58,6 +59,14 @@ test('вшитый список провайдеров', () => {
   assert.equal(tokenharbor.name, 'Token Harbor');
   assert.equal(tokenharbor.upstream, 'https://tokenharbor.ai');
   assert.equal(tokenharbor.authScheme, 'authorization');
+
+  // Tooken Club — OpenAI-совместимый gateway, каталог моделей
+  assert.equal(tookenclub.id, 'tookenclub');
+  assert.equal(tookenclub.name, 'Tooken Club');
+  assert.equal(tookenclub.upstream, 'https://tooken.club/v1');
+  assert.equal(tookenclub.site, 'https://tooken.club');
+  assert.equal(tookenclub.apiKey, '');
+  assert.equal(tookenclub.authScheme, 'authorization');
 });
 
 test('каждый адаптер в debug-режиме работает с логгером без методов (регрессия log.info)', async () => {

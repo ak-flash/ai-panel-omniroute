@@ -17,6 +17,7 @@ const { createDeepSeekProvider } = require('./deepseek');
 const { createSeloraProvider } = require('./selora');
 const { createExperientialProvider } = require('./experiential');
 const { createTokenHarborProvider } = require('./tokenharbor');
+const { createTookenClubProvider } = require('./tookenclub');
 
 const FACTORIES = {
   xkiro: createXKiroProvider,
@@ -26,6 +27,7 @@ const FACTORIES = {
   selora: createSeloraProvider,
   experiential: createExperientialProvider,
   tokenharbor: createTokenHarborProvider,
+  tookenclub: createTookenClubProvider,
 };
 
 /**

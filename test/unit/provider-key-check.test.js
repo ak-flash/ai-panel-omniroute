@@ -23,6 +23,7 @@ test('таблица покрывает всех провайдеров с пр�
     'openrouter',
     'selora',
     'tokenharbor',
+    'tookenclub',
     'xkiro',
   ]);
 });

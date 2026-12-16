@@ -228,6 +228,14 @@ export function setTokenHarborKey(k) {
   vaultSet('tokenharborKey', k);
 }
 
+// Ключ Tooken Club — каталог моделей OpenAI-совместимого gateway
+export function getTookenclubKey() {
+  return vaultGet('tookenclubKey') || '';
+}
+export function setTookenclubKey(k) {
+  vaultSet('tookenclubKey', k);
+}
+
 // Сохранить ключ произвольного вшитого провайдера (экран «Нужен ключ»)
 export function setProviderKey(id, key) {
   if (id === 'openrouter') return vaultSet('openrouterKey', key);
@@ -236,6 +244,7 @@ export function setProviderKey(id, key) {
   if (id === 'selora') return vaultSet('seloraKey', key);
   if (id === 'experiential') return vaultSet('experientialKey', key);
   if (id === 'tokenharbor') return vaultSet('tokenharborKey', key);
+  if (id === 'tookenclub') return vaultSet('tookenclubKey', key);
   return vaultSet('xkiroKey', key);
 }
 
@@ -249,6 +258,7 @@ export function keyForProvider(id) {
   if (id === 'selora') return getSeloraKey();
   if (id === 'experiential') return getExperientialKey();
   if (id === 'tokenharbor') return getTokenHarborKey();
+  if (id === 'tookenclub') return getTookenclubKey();
   return '';
 }
 
