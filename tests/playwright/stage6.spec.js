@@ -83,8 +83,15 @@ test.describe('Главная: AgentRouter «За сегодня»', () => {
       const today = page.locator('#ar-today');
       await expect(page.locator('#ar-card')).toBeVisible();
       await expect(today).toHaveText(expected);
-      if (expected === '$0.00') await expect(today).not.toHaveClass(/val-used/);
-      else await expect(today).toHaveClass(/val-used/);
+      await expect(today).toHaveText(expected);
+      if (expected === '$0.00') {
+        await expect(today).toHaveText('');
+        await expect(today).toHaveClass('num');
+        await expect(today).not.toHaveClass(/val-used/);
+      } else {
+        await expect(page.locator('#ar-today-stat')).toBeVisible();
+        await expect(today).toHaveClass(/val-used/);
+      }
     });
   }
 
@@ -111,8 +118,14 @@ test.describe('Главная: AgentRouter «За сегодня»', () => {
       await expect(page.locator('#ar-group')).toHaveText('PRO');
       const today = page.locator('#ar-today');
       await expect(today).toHaveText(expected);
-      if (expected === '$0.00' || expected === '—') await expect(today).not.toHaveClass(/val-used/);
-      else await expect(today).toHaveClass(/val-used/);
+      if (expected === '$0.00' || expected === '—') {
+        await expect(today).toHaveText('');
+        await expect(today).toHaveClass('num');
+        await expect(today).not.toHaveClass(/val-used/);
+      } else {
+        await expect(page.locator('#ar-today-stat')).toBeVisible();
+        await expect(today).toHaveClass(/val-used/);
+      }
     });
   }
 
@@ -147,6 +160,7 @@ test.describe('Главная: AgentRouter «За сегодня»', () => {
       await page.goto('/');
       await expect(page.locator('#ar-group')).toHaveText('PRO');
       await expect(page.locator('#ar-today')).toHaveText('—');
+      await expect(page.locator('#ar-today-stat')).toBeHidden();
       await expect(page.locator('#ar-today')).not.toHaveClass(/val-used/);
     });
   }
@@ -174,8 +188,12 @@ test.describe('Главная: AgentRouter «За сегодня»', () => {
       });
       await page.locator('#btn-refresh').click();
       await expect(today).toHaveText(expected);
-      if (expected === '$5.00') await expect(today).toHaveClass(/val-used/);
-      else await expect(today).not.toHaveClass(/val-used/);
+      if (expected === '$5.00') {
+        await expect(page.locator('#ar-today-stat')).toBeVisible();
+        await expect(today).toHaveClass(/val-used/);
+      } else {
+        await expect(today).not.toHaveClass(/val-used/);
+      }
     }
   });
 
@@ -198,8 +216,12 @@ test.describe('Главная: AgentRouter «За сегодня»', () => {
       });
       await page.locator('#btn-refresh').click();
       await expect(today).toHaveText(expected);
-      if (expected === '$5.00') await expect(today).toHaveClass(/val-used/);
-      else await expect(today).not.toHaveClass(/val-used/);
+      if (expected === '$5.00') {
+        await expect(page.locator('#ar-today-stat')).toBeVisible();
+        await expect(today).toHaveClass(/val-used/);
+      } else {
+        await expect(today).not.toHaveClass(/val-used/);
+      }
     }
   });
 });

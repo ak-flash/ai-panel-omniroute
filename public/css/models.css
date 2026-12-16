@@ -47,6 +47,10 @@
   vertical-align: middle;
 }
 
+.models-provider-name:empty {
+  display: none;
+}
+
 .models-controls {
   display: flex;
   align-items: center;

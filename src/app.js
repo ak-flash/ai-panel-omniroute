@@ -33,7 +33,11 @@ const { Router } = require('./router');
 const { applyRequestSecurity, validateUpstreamUrl } = require('./security');
 
 const { createStaticHandler } = require('./static');
-const { createAgentRouterTracker, AGENTROUTER_DAY_BALANCE_KEY } = require('./agentrouter-tracker');
+const {
+  createAgentRouterTracker,
+  AGENTROUTER_DAY_BALANCE_KEY,
+  DEEPSEEK_DAY_BALANCE_KEY,
+} = require('./agentrouter-tracker');
 const { createAntigravityService } = require('./antigravity-service');
 const { PROVIDER_STORE_KEYS, PROVIDER_STORE_USER_FIELDS } = require('./provider-store-fields');
 const { registerProviderRoutes } = require('./routes/providers');
@@ -147,6 +151,16 @@ function createApp({
     balanceKey: AGENTROUTER_DAY_BALANCE_KEY,
     logger: appLog,
   });
+  const deepseekTracker = createAgentRouterTracker({
+    getStore,
+    getCredential: async () => (await getStore()).accounts.getActiveCredential('deepseek'),
+    provider: providers.find(p => p.id === 'deepseek'),
+    storeKey: PROVIDER_STORE_KEYS.deepseek,
+    userField: PROVIDER_STORE_USER_FIELDS.deepseek || '',
+    requireUserId: false,
+    balanceKey: DEEPSEEK_DAY_BALANCE_KEY,
+    logger: appLog,
+  });
 
   const router = new Router();
   router.add(['GET', 'HEAD'], '/api/health', ({ res }) =>
@@ -169,7 +183,9 @@ function createApp({
         });
       } catch {}
     }
-    const trackerOk = !tracker.enabled || tracker.isRunning();
+    const trackerOk =
+      (!tracker.enabled || tracker.isRunning()) &&
+      (!deepseekTracker.enabled || deepseekTracker.isRunning());
     const ready = Boolean(storeStatus.open && storeStatus.persisted && trackerOk);
     sendJson(
       res,
@@ -195,6 +211,7 @@ function createApp({
     storeKeys: PROVIDER_STORE_KEYS,
     userFields: PROVIDER_STORE_USER_FIELDS,
     recordAgentRouterUsage: tracker.recordUsage,
+    recordDeepSeekUsage: deepseekTracker.recordUsage,
     usageCacheTtlMs,
     modelsCacheTtlMs,
     logger: appLog,
@@ -282,8 +299,10 @@ function createApp({
   });
 
   // ---------- Lifecycle: трекер, снимок, graceful close ----------
-  server.startDailyAgentRouterTracker = () => tracker.start();
-  server.snapshotAgentRouterDayBalance = () => tracker.snapshotDayBalance();
+  server.startDailyAgentRouterTracker = () =>
+    Promise.all([tracker.start(), deepseekTracker.start()]);
+  server.snapshotAgentRouterDayBalance = () =>
+    Promise.all([tracker.snapshotDayBalance(), deepseekTracker.snapshotDayBalance()]);
   server.invalidateProviderCache = providerRoutes.invalidateCache;
   server.providerCacheStats = providerRoutes.stats;
 
@@ -302,6 +321,7 @@ function createApp({
   const originalClose = server.close.bind(server);
   server.close = callback => {
     tracker.stop();
+    deepseekTracker.stop();
     originalClose(closeErr => {
       const serverErr = closeErr && closeErr.code !== 'ERR_SERVER_NOT_RUNNING' ? closeErr : null;
       closeStore().then(

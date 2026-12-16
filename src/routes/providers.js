@@ -6,7 +6,7 @@
 // Ключ берётся из заголовков клиента (x-api-key, для AgentRouter —
 // ещё x-agentrouter-user-id); отсутствующие поля добираются из
 // серверного хранилища (фолбэк). Ответ адаптера уходит клиенту
-// как есть; для AgentRouter добавляется стартовый баланс дня.
+// как есть; для AgentRouter и DeepSeek добавляются поля дневного снимка баланса.
 //
 // Ответы провайдера кешируются на сервере (src/ttl-cache.js), а
 // одинаковые параллельные запросы объединяются в один поход в
@@ -26,6 +26,7 @@ function registerProviderRoutes(
     storeKeys,
     userFields,
     recordAgentRouterUsage,
+    recordDeepSeekUsage,
     usageCacheTtlMs = 30_000,
     modelsCacheTtlMs = 10 * 60_000,
     now = () => Date.now(),
@@ -77,10 +78,9 @@ function registerProviderRoutes(
     const cache = action === 'usage' ? usageCache : modelsCache;
     // Ключ кеша — отпечаток учётных данных: смена ключа или аккаунта
     // даёт другую запись, а сам секрет в памяти не хранится.
+    const isDailyProvider = params.id === 'agentrouter' || params.id === 'deepseek';
     const usageDate =
-      action === 'usage' && params.id === 'agentrouter'
-        ? new Date(now()).toISOString().slice(0, 10)
-        : '';
+      action === 'usage' && isDailyProvider ? new Date(now()).toISOString().slice(0, 10) : '';
     const cacheKey = `${params.id}:${fingerprint(clientKey)}:${fingerprint(clientUserId)}:${usageDate}`;
     recordProvider(params.id);
     // Чтение без записи: если запись уже в кеше — это hit, иначе miss.
@@ -99,8 +99,15 @@ function registerProviderRoutes(
           (result.data && result.data.message ? ` — ${result.data.message}` : '')
       );
     }
-    if (action === 'usage' && result.status === 200 && params.id === 'agentrouter' && result.data) {
-      const daily = await recordAgentRouterUsage(result.data, clientKey, clientUserId, usageDate);
+    if (action === 'usage' && result.status === 200 && isDailyProvider && result.data) {
+      const daily =
+        params.id === 'agentrouter'
+          ? recordAgentRouterUsage
+            ? await recordAgentRouterUsage(result.data, clientKey, clientUserId, usageDate)
+            : null
+          : recordDeepSeekUsage
+            ? await recordDeepSeekUsage(result.data, clientKey, '', usageDate)
+            : null;
       if (daily) {
         // Копия: запись в кеше не должна зависеть от баланса дня
         result = { status: result.status, data: { ...result.data, ...daily } };

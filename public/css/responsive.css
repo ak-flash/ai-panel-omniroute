@@ -530,7 +530,7 @@
 
   .models-controls {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: 1fr;
     gap: 8px;
     width: 100%;
   }
@@ -543,8 +543,8 @@
     font-size: var(--fs-lg);
   }
 
-  .models-search {
-    grid-column: 1 / -1;
+  .coding-toolbar .btn {
+    min-height: 44px;
   }
 
   .combo-controls {
@@ -623,9 +623,17 @@
   }
 
   #combo-recent .combo-recent-tools {
-    flex: 1 1 100%;
+    flex: 0 1 auto;
     min-width: 0;
-    justify-content: space-between;
+    margin-inline-start: auto;
+    justify-content: flex-end;
+  }
+
+  #combo-recent-refresh {
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    padding: 0;
   }
 
   #combo-recent .table-wrap {

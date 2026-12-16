@@ -133,7 +133,7 @@ function renderComboControls() {
     opt.textContent = combosLoaded ? 'Нет combo' : 'Загрузка…';
     $comboSelect.appendChild(opt);
     $comboSelect.disabled = !combosLoaded;
-    $comboEmpty.hidden = !combosLoaded;
+    $comboEmpty.hidden = !combosLoaded || Boolean(comboError);
     $comboDetails.hidden = true;
     // Ошибку не затираем — она должна остаться видимой
     if (combosLoaded && !comboError) $comboStatus.textContent = '';
@@ -710,7 +710,7 @@ async function loadCombos() {
     combos = combosFromResponse(data);
     combosLoaded = true;
     comboError = null;
-    // Восстановить активный, ��сли он ещё существует
+    // Восстановить активный, если он ещё существует
     if (!combos.some(c => c.id === activeComboId)) {
       activeComboId = combos.length ? combos[0].id : null;
       saveActiveCombo();

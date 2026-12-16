@@ -10,6 +10,7 @@
 const { fingerprint } = require('./ttl-cache');
 
 const AGENTROUTER_DAY_BALANCE_KEY = 'agentrouterDayBalance';
+const DEEPSEEK_DAY_BALANCE_KEY = 'deepseekDayBalance';
 
 function createAgentRouterTracker({
   getStore,
@@ -17,6 +18,7 @@ function createAgentRouterTracker({
   getCredential,
   storeKey,
   userField,
+  requireUserId = true,
   balanceKey = AGENTROUTER_DAY_BALANCE_KEY,
   now = () => new Date(),
   intervalMs = 60000,
@@ -34,6 +36,8 @@ function createAgentRouterTracker({
     : () => {};
 
   const todayStr = () => now().toISOString().slice(0, 10);
+  const ownerOf = (key, uid) => fingerprint(requireUserId ? `${key}:${uid}` : key);
+  const hasIdentity = (key, uid) => Boolean(key && (!requireUserId || uid));
   let pendingSave = Promise.resolve();
 
   function finiteNumber(value) {
@@ -88,8 +92,8 @@ function createAgentRouterTracker({
   function recordUsage(data, key, uid, date = todayStr()) {
     const save = serializeSave(async () => {
       const balance = finiteNumber(data && data.wallet && data.wallet.balance_usd);
-      if (balance === null || !key || !uid || date !== todayStr()) return null;
-      const owner = fingerprint(`${key}:${uid}`);
+      if (balance === null || !hasIdentity(key, uid) || date !== todayStr()) return null;
+      const owner = ownerOf(key, uid);
       const st = await getStore();
       const s = await st.snapshot();
       const snapshots = readSnapshots(s[balanceKey], date);
@@ -97,8 +101,8 @@ function createAgentRouterTracker({
       const legacy = validSnapshot(snapshots['']);
       if (legacy) {
         const configured = await credentials();
-        if (configured.key && configured.uid) {
-          const configuredOwner = fingerprint(`${configured.key}:${configured.uid}`);
+        if (hasIdentity(configured.key, configured.uid)) {
+          const configuredOwner = ownerOf(configured.key, configured.uid);
           if (!validSnapshot(snapshots[configuredOwner])) snapshots[configuredOwner] = legacy;
           delete snapshots[''];
           changed = true;
@@ -135,7 +139,7 @@ function createAgentRouterTracker({
   async function snapshotDayBalance() {
     try {
       const { key, uid } = await credentials();
-      if (!key || !uid || !provider) return;
+      if (!hasIdentity(key, uid) || !provider) return;
       const date = todayStr();
       const result = await provider.getUsage(key, uid);
       if (result.status === 200) await recordUsage(result.data, key, uid, date);
@@ -149,9 +153,9 @@ function createAgentRouterTracker({
   async function ensureTodaySnapshot() {
     try {
       const { key, uid } = await credentials();
-      if (!key || !uid) return;
+      if (!hasIdentity(key, uid)) return;
       const date = todayStr();
-      const owner = fingerprint(`${key}:${uid}`);
+      const owner = ownerOf(key, uid);
       const hasSnapshot = await serializeSave(async () => {
         const st = await getStore();
         const s = await st.snapshot();
@@ -206,10 +210,10 @@ function createAgentRouterTracker({
   async function getDayBalanceUsd() {
     try {
       const { key, uid } = await credentials();
+      if (!hasIdentity(key, uid)) return null;
       const s = await (await getStore()).snapshot();
       const snapshots = readSnapshots(s[balanceKey], todayStr());
-      const snapshot =
-        validSnapshot(snapshots[fingerprint(`${key}:${uid}`)]) || validSnapshot(snapshots['']);
+      const snapshot = validSnapshot(snapshots[ownerOf(key, uid)]) || validSnapshot(snapshots['']);
       return snapshot ? snapshot.balance_usd : null;
     } catch {
       return null;
@@ -227,4 +231,8 @@ function createAgentRouterTracker({
   };
 }
 
-module.exports = { createAgentRouterTracker, AGENTROUTER_DAY_BALANCE_KEY };
+module.exports = {
+  createAgentRouterTracker,
+  AGENTROUTER_DAY_BALANCE_KEY,
+  DEEPSEEK_DAY_BALANCE_KEY,
+};

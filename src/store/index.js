@@ -59,6 +59,7 @@ const STORE_KEYS = [
   'dlgTab',
   'modelsProvider',
   'agentrouterDayBalance',
+  'deepseekDayBalance',
   'agentrouterReleaseHoursUtc',
   'notificationThresholds',
   'comboDisabled',

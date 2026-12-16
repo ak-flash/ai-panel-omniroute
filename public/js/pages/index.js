@@ -64,8 +64,12 @@ function renderExperientialCard(data) {
     const number = typeof value === 'string' ? parseFloat(value) : value;
     balance.textContent = Number.isFinite(number) ? fmtUsd(number) : '—';
   }
+  const usedValue = Number(data.today_usd);
+  const hasUsed = Number.isFinite(usedValue) && usedValue > 0;
+  const todayStat = $id('experiential-today-stat');
+  if (todayStat) todayStat.hidden = !hasUsed;
   const used = $id('experiential-used');
-  if (used) used.textContent = Number(data.today_usd) > 0 ? fmtUsd(data.today_usd) : '—';
+  if (used) used.textContent = hasUsed ? fmtUsd(usedValue) : '—';
 }
 
 const loadExperientialCard = createWalletCard({
@@ -400,9 +404,12 @@ function renderAgentRouterCard(data) {
     : hasDay
       ? Math.max(0, dayBal - bal)
       : null;
+  const hasToday = today !== null && today > 0;
+  const todayStat = $id('ar-today-stat');
+  if (todayStat) todayStat.hidden = !hasToday;
   if (todayEl) {
-    todayEl.textContent = today !== null && today > 0 ? fmtUsd(today) : '—';
-    todayEl.classList.toggle('val-used', today !== null && today > 0);
+    todayEl.textContent = hasToday ? fmtUsd(today) : '—';
+    todayEl.classList.toggle('val-used', hasToday);
   }
 }
 
@@ -443,9 +450,12 @@ function renderOpenRouterCard(data) {
     plan.hidden = !show;
   }
 
+  const used = Number(data.today_usd);
+  const hasUsed = Number.isFinite(used) && used > 0;
+  const todayStat = $id('or-today-stat');
+  if (todayStat) todayStat.hidden = !hasUsed;
   const usedEl = $id('or-used');
-  const used = Number(data.today_usd) || 0;
-  if (usedEl) usedEl.textContent = used > 0 ? fmtUsd(used) : '—';
+  if (usedEl) usedEl.textContent = hasUsed ? fmtUsd(used) : '—';
 }
 
 const loadOpenRouterCard = createWalletCard({
@@ -468,9 +478,34 @@ function renderDeepSeekCard(data) {
   const $err = $id('deepseek-error');
   if ($err) $err.hidden = true;
 
-  // У DeepSeek нет окон, планов и расхода за день — только остаток средств
   const balance = $id('deepseek-balance');
   if (balance) balance.textContent = fmtUsd((data.wallet || {}).balance_usd);
+
+  const todayEl = $id('deepseek-today');
+  const [todayUsd, dayBal, bal] = [
+    data.today_usd,
+    data.day_balance_usd,
+    (data.wallet || {}).balance_usd,
+  ].map(value =>
+    typeof value === 'number' || (typeof value === 'string' && value.trim() !== '')
+      ? Number(value)
+      : NaN
+  );
+  const hasDay = Number.isFinite(dayBal) && Number.isFinite(bal);
+  const today = Object.hasOwn(data, 'today_usd')
+    ? Number.isFinite(todayUsd) && todayUsd >= 0
+      ? todayUsd
+      : null
+    : hasDay
+      ? Math.max(0, dayBal - bal)
+      : null;
+  const hasToday = today !== null && today > 0;
+  const todayStat = $id('deepseek-today-stat');
+  if (todayStat) todayStat.hidden = !hasToday;
+  if (todayEl) {
+    todayEl.textContent = hasToday ? fmtUsd(today) : '—';
+    todayEl.classList.toggle('val-used', hasToday);
+  }
 }
 
 const loadDeepSeekCard = createWalletCard({

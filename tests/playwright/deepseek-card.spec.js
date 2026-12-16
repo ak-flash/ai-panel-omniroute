@@ -44,8 +44,8 @@ async function mockDashboard(
 }
 
 test.describe('Главная: карточка DeepSeek', () => {
-  test('показывает только баланс с подписью USD', async ({ page }) => {
-    await mockDashboard(page);
+  test('показывает баланс с подписью USD и скрывает нулевой расход', async ({ page }) => {
+    await mockDashboard(page, { usage: { ...DEEPSEEK_USAGE, today_usd: 0 } });
     await page.goto('/');
     await waitForBoot(page);
 
@@ -58,8 +58,25 @@ test.describe('Главная: карточка DeepSeek', () => {
     await expect(page.locator('#deepseek-balance')).toHaveText('$110.00');
     await expect(page.locator('#deepseek-plan')).toHaveText('USD');
     await expect(card.locator('.stat')).toHaveCount(1);
+    await expect(page.locator('#deepseek-today-stat')).toBeHidden();
     await expect(page.locator('#deepseek-error')).toBeHidden();
   });
+
+  for (const [name, todayUsd, visible] of [
+    ['показывает расход за сегодня под балансом', 1.25, true],
+    ['скрывает неизвестный расход за сегодня', null, false],
+  ]) {
+    test(name, async ({ page }) => {
+      await mockDashboard(page, { usage: { ...DEEPSEEK_USAGE, today_usd: todayUsd } });
+      await page.goto('/');
+      await waitForBoot(page);
+
+      await expect(page.locator('#deepseek-card')).toBeVisible();
+      await expect(page.locator('#deepseek-today')).toHaveText(visible ? '$1.25' : '—');
+      if (visible) await expect(page.locator('#deepseek-today-stat')).toBeVisible();
+      else await expect(page.locator('#deepseek-today-stat')).toBeHidden();
+    });
+  }
 
   test('скрыта, когда ключ DeepSeek не задан', async ({ page }) => {
     await mockDashboard(page, { hasKey: false });

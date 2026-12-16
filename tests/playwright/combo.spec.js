@@ -496,4 +496,23 @@ test.describe('Страница «Combo»', () => {
     await expect(page.locator('#combo-empty')).toBeVisible();
     await expect(page.locator('#combo-details')).toBeHidden();
   });
+
+  test('ошибка загрузки combo не показывает заглушку «Нет combo»', async ({ page }) => {
+    await mockOmni(page);
+    await page.route('**/omniroute/api/combos', route =>
+      route.fulfill({
+        status: 400,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          error: 'bad_request',
+          message: 'Укажите OmniRoute URL в Настройках',
+        }),
+      })
+    );
+    await page.goto('/combo.html');
+    await waitForBoot(page);
+
+    await expect(page.locator('#combo-status')).toContainText('Ошибка загрузки списка combo');
+    await expect(page.locator('#combo-empty')).toBeHidden();
+  });
 });

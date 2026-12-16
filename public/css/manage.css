@@ -122,5 +122,10 @@
 
   .manage-cmd .btn {
     width: 100%;
+    min-height: 44px;
+  }
+
+  .info-card .btn {
+    min-height: 44px;
   }
 }
