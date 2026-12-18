@@ -81,7 +81,7 @@
    -------------------------------------------------------------------------- */
 .combo-controls {
   display: grid;
-  grid-template-columns: minmax(190px, 260px) 40px;
+  grid-template-columns: minmax(190px, 260px) 32px;
   align-items: center;
   gap: 8px;
 }

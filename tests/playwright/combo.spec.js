@@ -271,8 +271,36 @@ test.describe('Страница «Combo»', () => {
     expect(calls).toBeGreaterThan(before);
   });
 
+  test('кнопки-иконки «Обновить» держат иконку по центру', async ({ page }) => {
+    await mockOmni(page);
+    await page.goto('/combo.html');
+    await waitForBoot(page);
+
+    for (const id of ['combo-refresh', 'combo-recent-refresh']) {
+      const offsets = await page.locator(`#${id}`).evaluate(btn => {
+        const icon = btn.querySelector('svg');
+        const b = btn.getBoundingClientRect();
+        const i = icon.getBoundingClientRect();
+        return {
+          left: i.left - b.left,
+          right: b.right - i.right,
+          top: i.top - b.top,
+          bottom: b.bottom - i.bottom,
+          icon: [i.width, i.height],
+        };
+      });
+
+      // Иконка не должна «уезжать» из-за выравнивания по базовой линии текста.
+      expect(Math.abs(offsets.left - offsets.right)).toBeLessThan(0.5);
+      expect(Math.abs(offsets.top - offsets.bottom)).toBeLessThan(0.5);
+      expect(offsets.icon).toEqual([16, 16]);
+    }
+  });
+
   for (const persists of [true, false]) {
-    test(`перетаскивание: ${persists ? 'сохраняет порядок' : 'обнаруживает несохранённый порядок'}`, async ({ page }) => {
+    test(`перетаскивание: ${persists ? 'сохраняет порядок' : 'обнаруживает несохранённый порядок'}`, async ({
+      page,
+    }) => {
       await mockOmni(page);
       let stored = { ...COMBO_A, routes: { chat: { models: COMBO_A.models } } };
       const puts = [];

@@ -109,6 +109,21 @@ tr:hover .copy-model-btn,
   height: 100%;
 }
 
+/* Кнопка только с иконкой: SVG выравнивается по базовой линии текста и уезжает
+   вниз-влево, поэтому центрируем содержимое флексом и задаём симметричные отступы */
+.btn.btn-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 7px;
+  line-height: 1;
+}
+
+.btn.btn-icon .icon,
+.btn.btn-icon .icon svg {
+  display: block;
+}
+
 .btn.spinning .icon {
   animation: spin 0.8s linear infinite;
 }
