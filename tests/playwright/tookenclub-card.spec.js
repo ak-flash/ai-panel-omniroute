@@ -70,6 +70,17 @@ test.describe('Главная: карточка Tooken Club', () => {
     await expect(page.locator('#tookenclub-error')).toBeHidden();
   });
 
+  test('скрывает нулевой и неизвестный расход за сегодня', async ({ page }) => {
+    for (const today of [0, null]) {
+      await page.unroute('**/api/providers/tookenclub/usage');
+      await mockDashboard(page, { usage: { ...TOOKEN_BALANCE, today_tokens: today } });
+      await page.goto('/');
+      await waitForBoot(page);
+      await expect(page.locator('#tookenclub-card')).toBeVisible();
+      await expect(page.locator('#tookenclub-today-stat')).toBeHidden();
+    }
+  });
+
   test('показывает число моделей, если баланс недоступен', async ({ page }) => {
     await mockDashboard(page, { usage: TOOKEN_MODELS });
     await page.goto('/');

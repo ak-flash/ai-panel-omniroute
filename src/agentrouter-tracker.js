@@ -11,6 +11,7 @@ const { fingerprint } = require('./ttl-cache');
 
 const AGENTROUTER_DAY_BALANCE_KEY = 'agentrouterDayBalance';
 const DEEPSEEK_DAY_BALANCE_KEY = 'deepseekDayBalance';
+const TOOKENCLUB_DAY_BALANCE_KEY = 'tookenclubDayBalance';
 
 function createAgentRouterTracker({
   getStore,
@@ -20,6 +21,10 @@ function createAgentRouterTracker({
   userField,
   requireUserId = true,
   balanceKey = AGENTROUTER_DAY_BALANCE_KEY,
+  balanceOf = data => data && data.wallet && data.wallet.balance_usd,
+  usedOf = data => data && data.used_usd,
+  dayField = 'day_balance_usd',
+  todayField = 'today_usd',
   now = () => new Date(),
   intervalMs = 60000,
   logger = null,
@@ -68,7 +73,9 @@ function createAgentRouterTracker({
     if (!snapshot) return null;
     const balance = finiteNumber(snapshot.balance_usd);
     if (balance === null) return null;
-    return { balance_usd: balance, used_usd: spentUsd(snapshot.used_usd) };
+    const valid = { balance_usd: balance, used_usd: spentUsd(snapshot.used_usd) };
+    if (snapshot.topup) valid.topup = true;
+    return valid;
   }
 
   async function credentials() {
@@ -91,7 +98,7 @@ function createAgentRouterTracker({
 
   function recordUsage(data, key, uid, date = todayStr()) {
     const save = serializeSave(async () => {
-      const balance = finiteNumber(data && data.wallet && data.wallet.balance_usd);
+      const balance = finiteNumber(balanceOf(data));
       if (balance === null || !hasIdentity(key, uid) || date !== todayStr()) return null;
       const owner = ownerOf(key, uid);
       const st = await getStore();
@@ -108,10 +115,16 @@ function createAgentRouterTracker({
           changed = true;
         }
       }
-      const used = spentUsd(data.used_usd);
+      const used = spentUsd(usedOf(data));
       let snapshot = validSnapshot(snapshots[owner]);
       if (!snapshot) {
         snapshot = { balance_usd: balance, used_usd: used };
+        snapshots[owner] = snapshot;
+        changed = true;
+      } else if (balance > snapshot.balance_usd && !snapshot.topup) {
+        // Баланс вырос — было пополнение. Расход за сутки по разнице
+        // баланса уже недостоверен, поэтому помечаем снимок до конца дня.
+        snapshot.topup = true;
         snapshots[owner] = snapshot;
         changed = true;
       }
@@ -122,11 +135,17 @@ function createAgentRouterTracker({
         spentUsd(snapshot.used_usd) !== null && used !== null && used >= spentUsd(snapshot.used_usd)
           ? used - spentUsd(snapshot.used_usd)
           : null;
-      const today = usedDelta === null ? balanceDelta : Math.max(balanceDelta, usedDelta);
-      return {
-        day_balance_usd: snapshot.balance_usd,
-        today_usd: today === null ? null : Math.round(today * 1e6) / 1e6,
+      const today = snapshot.topup
+        ? null
+        : usedDelta === null
+          ? balanceDelta
+          : Math.max(balanceDelta, usedDelta);
+      const result = {
+        [dayField]: snapshot.balance_usd,
+        [todayField]: today === null ? null : Math.round(today * 1e6) / 1e6,
       };
+      if (snapshot.topup) result.topped_up = true;
+      return result;
     });
     return save.catch(e => {
       warnEvent('tracker_snapshot_failed', {
@@ -235,4 +254,5 @@ module.exports = {
   createAgentRouterTracker,
   AGENTROUTER_DAY_BALANCE_KEY,
   DEEPSEEK_DAY_BALANCE_KEY,
+  TOOKENCLUB_DAY_BALANCE_KEY,
 };

@@ -548,7 +548,7 @@ function renderTookenClubCard(data) {
   }
 
   const rawToday = Number(data.today_tokens);
-  const hasToday = data.today_tokens != null && Number.isFinite(rawToday);
+  const hasToday = data.today_tokens != null && Number.isFinite(rawToday) && rawToday > 0;
   const $todayStat = $id('tookenclub-today-stat');
   if ($todayStat) $todayStat.hidden = !hasToday;
   if (hasToday) {

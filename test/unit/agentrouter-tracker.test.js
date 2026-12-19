@@ -49,7 +49,7 @@ function tracker(store, provider, iso) {
   });
 }
 
-test('usage создаёт снимок сразу и учитывает расход даже после пополнения', async () => {
+test('usage создаёт снимок сразу, учитывает расход и скрывает его после пополнения', async () => {
   const store = fakeStore();
   const provider = fakeProvider(100);
   const t = tracker(store, provider, '2026-09-25T12:00:00Z');
@@ -64,7 +64,12 @@ test('usage создаёт снимок сразу и учитывает рас�
   );
   assert.deepEqual(
     await t.recordUsage({ wallet: { balance_usd: 150 }, used_usd: 22 }, 'token', '42'),
-    { day_balance_usd: 100, today_usd: 2 }
+    { day_balance_usd: 100, today_usd: null, topped_up: true }
+  );
+  assert.equal(savedSnapshot(store).topup, true);
+  assert.deepEqual(
+    await t.recordUsage({ wallet: { balance_usd: 90 }, used_usd: 23 }, 'token', '42'),
+    { day_balance_usd: 100, today_usd: null, topped_up: true }
   );
   assert.equal(provider.calls, 0);
   assert.equal(savedSnapshot(store).used_usd, 20);
@@ -132,7 +137,7 @@ test('числовые строки допустимы, нулевой счёт�
   const t = tracker(fakeStore(), fakeProvider(10), '2026-09-25T12:00:00Z');
   await t.recordUsage({ wallet: { balance_usd: '10' }, used_usd: '0' }, 'token', '42');
   assert.deepEqual(
-    await t.recordUsage({ wallet: { balance_usd: '20' }, used_usd: '0.5' }, 'token', '42'),
+    await t.recordUsage({ wallet: { balance_usd: '9.5' }, used_usd: '0.5' }, 'token', '42'),
     { day_balance_usd: 10, today_usd: 0.5 }
   );
 });
