@@ -510,12 +510,11 @@ test('agentrouter: первый usage сохраняет дневной сним
     data = await (await fetch(panel.base + '/api/providers/agentrouter/usage')).json();
     assert.equal(data.wallet.balance_usd, 20);
     assert.equal(data.day_balance_usd, 10);
-    assert.equal(data.today_usd, null);
-    assert.equal(data.topped_up, true);
+    assert.equal(data.today_usd, 2);
     assert.equal(mock.seen.length, 3);
-    const toppedUp = JSON.parse(await store.get('agentrouterDayBalance'));
-    assert.deepEqual(Object.values(toppedUp.snapshots), [
-      { balance_usd: 10, used_usd: 1, topup: true },
+    const savedAfterTopup = JSON.parse(await store.get('agentrouterDayBalance'));
+    assert.deepEqual(Object.values(savedAfterTopup.snapshots), [
+      { balance_usd: 10, used_usd: 1, balance_ref_usd: 20, spent_usd: 1 },
     ]);
   } finally {
     await panel.stop();

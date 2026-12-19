@@ -11,7 +11,6 @@ const { fingerprint } = require('./ttl-cache');
 
 const AGENTROUTER_DAY_BALANCE_KEY = 'agentrouterDayBalance';
 const DEEPSEEK_DAY_BALANCE_KEY = 'deepseekDayBalance';
-const TOOKENCLUB_DAY_BALANCE_KEY = 'tookenclubDayBalance';
 
 function createAgentRouterTracker({
   getStore,
@@ -74,7 +73,12 @@ function createAgentRouterTracker({
     const balance = finiteNumber(snapshot.balance_usd);
     if (balance === null) return null;
     const valid = { balance_usd: balance, used_usd: spentUsd(snapshot.used_usd) };
-    if (snapshot.topup) valid.topup = true;
+    const ref = finiteNumber(snapshot.balance_ref_usd);
+    const spent = finiteNumber(snapshot.spent_usd);
+    if (ref !== null && spent !== null && spent >= 0) {
+      valid.balance_ref_usd = ref;
+      valid.spent_usd = spent;
+    }
     return valid;
   }
 
@@ -116,36 +120,55 @@ function createAgentRouterTracker({
         }
       }
       const used = spentUsd(usedOf(data));
+      const round = value => Math.round(value * 1e6) / 1e6;
       let snapshot = validSnapshot(snapshots[owner]);
       if (!snapshot) {
         snapshot = { balance_usd: balance, used_usd: used };
         snapshots[owner] = snapshot;
         changed = true;
-      } else if (balance > snapshot.balance_usd && !snapshot.topup) {
-        // Баланс вырос — было пополнение. Расход за сутки по разнице
-        // баланса уже недостоверен, поэтому помечаем снимок до конца дня.
-        snapshot.topup = true;
-        snapshots[owner] = snapshot;
-        changed = true;
+      }
+      const usedDelta =
+        used !== null && spentUsd(snapshot.used_usd) !== null && used >= spentUsd(snapshot.used_usd)
+          ? used - spentUsd(snapshot.used_usd)
+          : null;
+      let today;
+      if (snapshot.balance_ref_usd !== undefined) {
+        // Есть накопленный расход с учётом пополнений: уменьшение
+        // баланса добавляет расход, увеличение — только сдвигает опорный
+        // баланс (пополнение) и не обнуляет уже потраченное за сутки.
+        let accumulated = snapshot.spent_usd;
+        if (balance < snapshot.balance_ref_usd) {
+          accumulated += snapshot.balance_ref_usd - balance;
+        }
+        if (balance !== snapshot.balance_ref_usd) {
+          snapshot.balance_ref_usd = balance;
+          snapshot.spent_usd = round(accumulated);
+          snapshots[owner] = snapshot;
+          changed = true;
+        }
+        today = usedDelta === null ? snapshot.spent_usd : Math.max(snapshot.spent_usd, usedDelta);
+      } else {
+        const balanceDelta = Math.max(0, snapshot.balance_usd - balance);
+        const baseToday = usedDelta === null ? balanceDelta : Math.max(balanceDelta, usedDelta);
+        if (balance !== snapshot.balance_usd) {
+          // Первое изменение баланса за сутки фиксируем опорную точку,
+          // чтобы дальнейшие пополнения не искажали «За сегодня».
+          const accumulated = balance < snapshot.balance_usd ? baseToday : (usedDelta ?? 0);
+          snapshot.balance_ref_usd = balance;
+          snapshot.spent_usd = round(accumulated);
+          snapshots[owner] = snapshot;
+          changed = true;
+          today = accumulated;
+        } else {
+          today = baseToday;
+        }
       }
       if (changed) await st.set(balanceKey, JSON.stringify({ date, snapshots }));
 
-      const balanceDelta = Math.max(0, snapshot.balance_usd - balance);
-      const usedDelta =
-        spentUsd(snapshot.used_usd) !== null && used !== null && used >= spentUsd(snapshot.used_usd)
-          ? used - spentUsd(snapshot.used_usd)
-          : null;
-      const today = snapshot.topup
-        ? null
-        : usedDelta === null
-          ? balanceDelta
-          : Math.max(balanceDelta, usedDelta);
-      const result = {
+      return {
         [dayField]: snapshot.balance_usd,
-        [todayField]: today === null ? null : Math.round(today * 1e6) / 1e6,
+        [todayField]: today === null ? null : round(today),
       };
-      if (snapshot.topup) result.topped_up = true;
-      return result;
     });
     return save.catch(e => {
       warnEvent('tracker_snapshot_failed', {
@@ -254,5 +277,4 @@ module.exports = {
   createAgentRouterTracker,
   AGENTROUTER_DAY_BALANCE_KEY,
   DEEPSEEK_DAY_BALANCE_KEY,
-  TOOKENCLUB_DAY_BALANCE_KEY,
 };

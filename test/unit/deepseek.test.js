@@ -231,8 +231,7 @@ test('deepseek: дневной снимок баланса без user_id счи
   });
   assert.deepEqual(await t.recordUsage({ wallet: { balance_usd: 20 } }, 'sk-day', ''), {
     day_balance_usd: 10,
-    today_usd: null,
-    topped_up: true,
+    today_usd: 1.5,
   });
   assert.equal(await t.recordUsage({ wallet: { balance_usd: 5 } }, '', ''), null);
   assert.equal(await t.recordUsage({ wallet: { balance_usd: null } }, 'sk-day', ''), null);
@@ -242,7 +241,8 @@ test('deepseek: дневной снимок баланса без user_id счи
   assert.deepEqual(saved.snapshots[fingerprint('sk-day')], {
     balance_usd: 10,
     used_usd: null,
-    topup: true,
+    balance_ref_usd: 20,
+    spent_usd: 1.5,
   });
   assert.equal(data.deepseekDayBalance.includes('sk-day'), false);
 
@@ -254,8 +254,7 @@ test('deepseek: дневной снимок баланса без user_id счи
   assert.equal(await restarted.getDayBalanceUsd(), 10);
   assert.deepEqual(await restarted.recordUsage({ wallet: { balance_usd: 9 } }, 'sk-day', ''), {
     day_balance_usd: 10,
-    today_usd: null,
-    topped_up: true,
+    today_usd: 12.5,
   });
 
   const nextDay = makeTracker('2026-09-26T01:00:00Z');
@@ -310,8 +309,7 @@ test('deepseek: /usage добавляет дневной расход из сн�
     usage = await (await fetch(panel.base + '/api/providers/deepseek/usage')).json();
     assert.equal(usage.wallet.balance_usd, 20);
     assert.equal(usage.day_balance_usd, 10);
-    assert.equal(usage.today_usd, null);
-    assert.equal(usage.topped_up, true);
+    assert.equal(usage.today_usd, 1.5);
   } finally {
     await panel.stop();
     await mock.close();

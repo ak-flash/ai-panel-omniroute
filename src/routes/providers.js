@@ -6,7 +6,7 @@
 // Ключ берётся из заголовков клиента (x-api-key, для AgentRouter —
 // ещё x-agentrouter-user-id); отсутствующие поля добираются из
 // серверного хранилища (фолбэк). Ответ адаптера уходит клиенту
-// как есть; для AgentRouter, DeepSeek и Tooken Club добавляются поля дневного снимка баланса.
+// как есть; для AgentRouter и DeepSeek добавляются поля дневного снимка баланса.
 //
 // Ответы провайдера кешируются на сервере (src/ttl-cache.js), а
 // одинаковые параллельные запросы объединяются в один поход в
@@ -27,7 +27,6 @@ function registerProviderRoutes(
     userFields,
     recordAgentRouterUsage,
     recordDeepSeekUsage,
-    recordTookenclubUsage,
     usageCacheTtlMs = 30_000,
     modelsCacheTtlMs = 10 * 60_000,
     now = () => Date.now(),
@@ -79,8 +78,7 @@ function registerProviderRoutes(
     const cache = action === 'usage' ? usageCache : modelsCache;
     // Ключ кеша — отпечаток учётных данных: смена ключа или аккаунта
     // даёт другую запись, а сам секрет в памяти не хранится.
-    const isDailyProvider =
-      params.id === 'agentrouter' || params.id === 'deepseek' || params.id === 'tookenclub';
+    const isDailyProvider = params.id === 'agentrouter' || params.id === 'deepseek';
     const usageDate =
       action === 'usage' && isDailyProvider ? new Date(now()).toISOString().slice(0, 10) : '';
     const cacheKey = `${params.id}:${fingerprint(clientKey)}:${fingerprint(clientUserId)}:${usageDate}`;
@@ -107,16 +105,10 @@ function registerProviderRoutes(
         daily = await recordAgentRouterUsage(result.data, clientKey, clientUserId, usageDate);
       } else if (params.id === 'deepseek' && recordDeepSeekUsage) {
         daily = await recordDeepSeekUsage(result.data, clientKey, '', usageDate);
-      } else if (params.id === 'tookenclub' && recordTookenclubUsage) {
-        daily = await recordTookenclubUsage(result.data, clientKey, '', usageDate);
       }
       if (daily) {
         // Копия: запись в кеше не должна зависеть от баланса дня
-        const data = { ...result.data, ...daily };
-        // После пополнения дневной расход по /usage нельзя сопоставить
-        // с балансом — скрываем строку «За сегодня» до конца суток.
-        if (params.id === 'tookenclub' && daily.topped_up) data.today_tokens = null;
-        result = { status: result.status, data };
+        result = { status: result.status, data: { ...result.data, ...daily } };
       }
     }
     return sendJson(res, result.status, result.data, { 'cache-control': 'no-store' });

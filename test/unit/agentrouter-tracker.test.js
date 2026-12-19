@@ -49,7 +49,7 @@ function tracker(store, provider, iso) {
   });
 }
 
-test('usage создаёт снимок сразу, учитывает расход и скрывает его после пополнения', async () => {
+test('usage создаёт снимок сразу и учитывает расход после пополнения', async () => {
   const store = fakeStore();
   const provider = fakeProvider(100);
   const t = tracker(store, provider, '2026-09-25T12:00:00Z');
@@ -64,12 +64,12 @@ test('usage создаёт снимок сразу, учитывает расх�
   );
   assert.deepEqual(
     await t.recordUsage({ wallet: { balance_usd: 150 }, used_usd: 22 }, 'token', '42'),
-    { day_balance_usd: 100, today_usd: null, topped_up: true }
+    { day_balance_usd: 100, today_usd: 2 }
   );
-  assert.equal(savedSnapshot(store).topup, true);
+  // Пополнение сдвигает опорный баланс, но последующий расход снова виден.
   assert.deepEqual(
-    await t.recordUsage({ wallet: { balance_usd: 90 }, used_usd: 23 }, 'token', '42'),
-    { day_balance_usd: 100, today_usd: null, topped_up: true }
+    await t.recordUsage({ wallet: { balance_usd: 148 }, used_usd: 23 }, 'token', '42'),
+    { day_balance_usd: 100, today_usd: 3.25 }
   );
   assert.equal(provider.calls, 0);
   assert.equal(savedSnapshot(store).used_usd, 20);
