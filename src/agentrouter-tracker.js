@@ -11,6 +11,7 @@ const { fingerprint } = require('./ttl-cache');
 
 const AGENTROUTER_DAY_BALANCE_KEY = 'agentrouterDayBalance';
 const DEEPSEEK_DAY_BALANCE_KEY = 'deepseekDayBalance';
+const TOOKENCLUB_DAY_BALANCE_KEY = 'tookenclubDayBalance';
 
 function createAgentRouterTracker({
   getStore,
@@ -277,4 +278,5 @@ module.exports = {
   createAgentRouterTracker,
   AGENTROUTER_DAY_BALANCE_KEY,
   DEEPSEEK_DAY_BALANCE_KEY,
+  TOOKENCLUB_DAY_BALANCE_KEY,
 };

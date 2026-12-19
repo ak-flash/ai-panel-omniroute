@@ -210,10 +210,48 @@ test('tookenclub: usage/models через сервер, hasTookenclubKey в /api
     );
     const usage = await (await fetch(panel.base + '/api/providers/tookenclub/usage')).json();
     assert.equal(usage.wallet.balance_tokens, 7658716);
-    assert.equal(usage.today_tokens, 12340);
+    // Первый запрос фиксирует снимок дня: расхода ещё нет
+    assert.equal(usage.day_balance_tokens, 7658716);
+    assert.equal(usage.today_tokens, 0);
+    assert.equal(usage.usage_today_tokens, 12340);
     const models = await (await fetch(panel.base + '/api/providers/tookenclub/models')).json();
     assert.equal(models.data[0].id, 'deepseek/deepseek-v4.1-flash-1017-uncensored');
     assert.equal(mock.seen[0].auth, 'Bearer sk-store');
+  } finally {
+    await panel.stop();
+    await mock.close();
+  }
+});
+
+test('tookenclub: расход за сегодня считается по изменению баланса', async () => {
+  const routes = {
+    '/balance': { body: { balance: 1000000 } },
+    '/usage': { body: { today_tokens: 12340 } },
+  };
+  const mock = await startTookenUpstream({ routes });
+  const store = await createStore({ memory: true });
+  await store.set('tookenclubKey', 'sk-store');
+  const panel = await startPanel({
+    providers: [createTookenClubProvider({ url: mock.url })],
+    store,
+    env: { AIPANEL_USAGE_CACHE_MS: '0' },
+  });
+  try {
+    let usage = await (await fetch(panel.base + '/api/providers/tookenclub/usage')).json();
+    assert.equal(usage.today_tokens, 0);
+
+    routes['/balance'].body = { balance: 850000 };
+    usage = await (await fetch(panel.base + '/api/providers/tookenclub/usage')).json();
+    assert.equal(usage.today_tokens, 150000);
+
+    routes['/balance'].body = { balance: 1350000 };
+    usage = await (await fetch(panel.base + '/api/providers/tookenclub/usage')).json();
+    assert.equal(usage.today_tokens, 150000);
+
+    routes['/balance'].body = { balance: 1300000 };
+    usage = await (await fetch(panel.base + '/api/providers/tookenclub/usage')).json();
+    assert.equal(usage.today_tokens, 200000);
+    assert.equal(usage.usage_today_tokens, 12340);
   } finally {
     await panel.stop();
     await mock.close();
