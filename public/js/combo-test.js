@@ -35,18 +35,24 @@ function providerFromModelId(modelId) {
 }
 
 /**
- * Каталоги Selora/AgentRouter используют локальные id моделей, тогда как
- * combo может хранить общий id с префиксом провайдера (selora/foo).
+ * Каталоги Selora/AgentRouter/Token Harbor/Experiential Labs используют
+ * локальные id моделей, тогда как combo и страница «Модели» могут хранить
+ * общий id с префиксом провайдера (selora/foo, tokenharbor/foo).
  * Префикс нужно убрать только для прямого запроса этому провайдеру:
- * у OpenRouter и xKiro слэш является частью настоящего model id.
+ * у OpenRouter есть собственные id вида «openrouter/auto», а у xKiro
+ * слэш является частью настоящего model id.
  */
+const LOCAL_MODEL_ID_PROVIDERS = new Set([
+  'selora',
+  'agentrouter',
+  'tokenharbor',
+  'experiential',
+]);
 function modelIdForProvider(modelId, providerId) {
   const value = String(modelId);
-  const prefix = String(providerId).toLowerCase() + '/';
-  if (
-    (providerId === 'selora' || providerId === 'agentrouter') &&
-    value.toLowerCase().startsWith(prefix)
-  ) {
+  const id = String(providerId).toLowerCase();
+  const prefix = id + '/';
+  if (LOCAL_MODEL_ID_PROVIDERS.has(id) && value.toLowerCase().startsWith(prefix)) {
     return value.slice(prefix.length);
   }
   return value;

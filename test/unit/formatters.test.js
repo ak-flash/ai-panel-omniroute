@@ -7,10 +7,10 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-let fmtUsd, compact, dur, num, pct, barClass, nextReleaseUtc, clockTime;
+let fmtUsd, fmtCredits, compact, dur, num, pct, barClass, nextReleaseUtc, clockTime;
 
 test.before(async () => {
-  ({ fmtUsd, compact, dur, num, pct, barClass, nextReleaseUtc, clockTime } =
+  ({ fmtUsd, fmtCredits, compact, dur, num, pct, barClass, nextReleaseUtc, clockTime } =
     await import('../../public/js/formatters.js'));
 });
 
@@ -29,6 +29,13 @@ test('fmtUsd: нечисловое значение → $0.00', () => {
 
 test('fmtUsd: разделяет тысячи', () => {
   assert.equal(fmtUsd(1234567.89), '$1,234,567.89');
+});
+
+test('fmtCredits: число и строка → «cr» с двумя знаками', () => {
+  assert.equal(fmtCredits(12.5), '12.50 cr');
+  assert.equal(fmtCredits('3.456'), '3.46 cr');
+  assert.equal(fmtCredits(0), '0.00 cr');
+  assert.equal(fmtCredits(undefined), '0.00 cr');
 });
 
 test('dur: секунды → минуты → часы → дни', () => {

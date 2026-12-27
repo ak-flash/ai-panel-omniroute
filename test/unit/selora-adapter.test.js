@@ -2,8 +2,9 @@
 
 // ============================================================
 // Юнит-тесты фабрики адаптера Selora (providers/selora.js)
-// против mock-upstream: /v1/me + /v1/me/windows (окна расхода
-// сессии 4 ч и недели), /v1/models (каталог без авторизации).
+// против mock-upstream: /v1/me + /v1/me/balance + /v1/me/windows
+// (баланс кредитов, окна расхода сессии 4 ч и недели),
+// /v1/models (каталог без авторизации).
 // Реальный API selora.lol не вызывается.
 // ============================================================
 
@@ -21,17 +22,28 @@ function meBody() {
   return {
     user: { id: 'u_1', plan_id: 'starter', balance_usd: 42.5 },
     plan: { name: 'Pro' },
-    wallet: { balance: '42.50' },
+    wallet: { credits: '42.50' },
   };
+}
+
+/** Баланс из GET /v1/me/balance: кредиты вместо долларов. */
+function balanceBody() {
+  return { credits: 42.5, updated_at: new Date().toISOString() };
 }
 
 /** Окна из GET /v1/me/windows: camelCase, сброс в ms и ISO-строкой. */
 function windowsBody() {
   return {
-    session: { usedUsd: 1.25, limitUsd: 5, resetsInMs: 7200000, enforced: true, exhausted: false },
+    session: {
+      usedCredits: 1.25,
+      limitCredits: 5,
+      resetsInMs: 7200000,
+      enforced: true,
+      exhausted: false,
+    },
     week: {
-      usedUsd: 18.4,
-      limitUsd: 100,
+      usedCredits: 18.4,
+      limitCredits: 100,
       resetsAt: new Date(Date.now() + 3 * 24 * 3600 * 1000).toISOString(),
       enforced: true,
       exhausted: false,
@@ -66,6 +78,7 @@ function modelsBody() {
  *
  * Маршруты:
  *   /v1/me         → профиль (под ключом)
+ *   /v1/me/balance → баланс кредитов (под ключом)
  *   /v1/me/windows → окна расхода (под ключом)
  *   /v1/models     → каталог моделей (без авторизации — как у Selora)
  *   остальное      → 404
@@ -97,6 +110,7 @@ function startSeloraUpstream(opts = {}) {
     }
 
     if (req.url === '/v1/me') return json(res, 200, meBody());
+    if (req.url === '/v1/me/balance') return json(res, 200, balanceBody());
     if (req.url === '/v1/me/windows') return json(res, 200, windowsBody());
     if (req.url === '/v1/models') return json(res, 200, modelsBody());
     return json(res, 404, { error: 'not_found' });
@@ -116,19 +130,21 @@ function startSeloraUpstream(opts = {}) {
   });
 }
 
-test('getUsage: /v1/me + /v1/me/windows → план, баланс и окна (сессия/неделя)', async () => {
+test('getUsage: /v1/me + /v1/me/balance + /v1/me/windows → план, баланс и окна (сессия/неделя)', async () => {
   const mock = await startSeloraUpstream();
   try {
     const provider = createSeloraProvider({ url: mock.url, apiKey: CONFIG_KEY });
     const { status, data } = await provider.getUsage();
     assert.equal(status, 200);
     assert.equal(data.plan, 'Pro');
+    // Кредиты — в числовом поле баланса, валюта помечена отдельно
     assert.equal(data.wallet.balance_usd, 42.5);
+    assert.equal(data.wallet.currency, 'credits');
     assert.equal(data.free_tokens, null);
 
-    // Оба запроса ушли с ключом из config
+    // Все запросы ушли с ключом из config
     const urls = mock.seen.map(r => r.url).sort();
-    assert.deepEqual(urls, ['/v1/me', '/v1/me/windows']);
+    assert.deepEqual(urls, ['/v1/me', '/v1/me/balance', '/v1/me/windows']);
     assert.ok(mock.seen.every(r => r.key === CONFIG_KEY));
 
     // Короткое окно — 4-часовая сессия
@@ -164,10 +180,157 @@ test('клиентский ключ приоритетнее ключа из con
   }
 });
 
+test('реальная форма ответа Selora: credit_balance, окна в USD, windowHours', async () => {
+  const mock = await startSeloraUpstream({
+    routes: {
+      '/v1/me': {
+        body: {
+          user: { id: 'u_1', plan_id: 'lunar', status: 'trial' },
+          plan: { id: 'lunar', name: 'Lunar', credits: 1680 },
+          wallet: {
+            balance: '6.84000000',
+            credit_balance: '40.00000000',
+            holds: '0',
+            available: '40.000000',
+            paygBalance: '0.00000000',
+          },
+        },
+      },
+      '/v1/me/balance': {
+        body: {
+          wallet: { balance: '6.84000000', credit_balance: '40.00000000' },
+          usage_7d: {
+            spend_usd: '89.96562618',
+            requests: 1660,
+            total_tokens: '90814194',
+          },
+          weekly_window: {
+            used_usd: '0.47914318',
+            limit_usd: '9.2400000000000000',
+            resets_at: new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString(),
+          },
+        },
+      },
+      '/v1/me/windows': {
+        body: {
+          session: {
+            usedUsd: '0.47914318',
+            limitUsd: '1.6500000000000000',
+            resetsInMs: 17999284,
+            windowHours: 5,
+            enforced: true,
+            exhausted: false,
+            unlimited: false,
+          },
+          week: {
+            usedUsd: '0.47914318',
+            limitUsd: '9.2400000000000000',
+            resetsInMs: 604799284,
+            windowHours: 168,
+            enforced: true,
+            exhausted: false,
+            unlimited: false,
+          },
+          planId: 'lunar',
+        },
+      },
+    },
+  });
+  try {
+    const provider = createSeloraProvider({ url: mock.url, apiKey: CONFIG_KEY });
+    const { status, data } = await provider.getUsage();
+    assert.equal(status, 200);
+    assert.equal(data.plan, 'Lunar');
+    // Баланс — кредиты кошелька (credit_balance), а не balance
+    assert.equal(data.wallet.balance_usd, 40);
+    assert.equal(data.wallet.currency, 'credits');
+    // Расход за 7 дней из /v1/me/balance
+    assert.equal(data.usage_7d.spend_usd, 89.96562618);
+    assert.equal(data.usage_7d.requests, 1660);
+    assert.equal(data.usage_7d.total_tokens, 90814194);
+    // Окна — в USD, длина из windowHours (5 ч и 168 ч)
+    const [short, long] = data.windows;
+    assert.equal(short.currency, 'USD');
+    assert.equal(short.spent_usd, 0.47914318);
+    assert.equal(short.cap_usd, 1.65);
+    assert.equal(short.window_sec, 5 * 3600);
+    assert.equal(short.resets_in_sec, 17999);
+    assert.equal(long.currency, 'USD');
+    assert.equal(long.cap_usd, 9.24);
+    assert.equal(long.window_sec, 168 * 3600);
+  } finally {
+    await mock.close();
+  }
+});
+
+test('фолбэк недели из /v1/me/balance, когда /v1/me/windows недоступен', async () => {
+  const mock = await startSeloraUpstream({
+    routes: {
+      '/v1/me/windows': { code: 404, body: { error: 'not_found' } },
+      '/v1/me/balance': {
+        body: {
+          wallet: { credit_balance: '40.00000000' },
+          weekly_window: {
+            used_usd: '0.47914318',
+            limit_usd: '9.2400000000000000',
+            resets_at: new Date(Date.now() + 3 * 24 * 3600 * 1000).toISOString(),
+          },
+        },
+      },
+    },
+  });
+  try {
+    const provider = createSeloraProvider({ url: mock.url, apiKey: CONFIG_KEY });
+    const { status, data } = await provider.getUsage();
+    assert.equal(status, 200);
+    assert.equal(data.wallet.balance_usd, 40);
+    // Сессии в /v1/me/balance нет — только неделя
+    assert.equal(data.windows.length, 1);
+    const [week] = data.windows;
+    assert.equal(week.kind, 'long');
+    assert.equal(week.spent_usd, 0.47914318);
+    assert.equal(week.cap_usd, 9.24);
+    assert.ok(week.resets_in_sec >= 3 * 24 * 3600 - 10);
+  } finally {
+    await mock.close();
+  }
+});
+
+test('баланс кредитов: /v1/me/balance важнее профиля, объект кредитов суммируется', async () => {
+  const mock = await startSeloraUpstream({
+    routes: {
+      '/v1/me/balance': { body: { data: { credits: { plan: 10, topup: 2.5 } } } },
+      '/v1/me/windows': {
+        body: {
+          session: { used_credits: '0.5', limit_credits: '5', resets_in_ms: 1000 },
+          week: { usedUsd: 3, limitUsd: 0 },
+        },
+      },
+    },
+  });
+  try {
+    const provider = createSeloraProvider({ url: mock.url, apiKey: CONFIG_KEY });
+    const { status, data } = await provider.getUsage();
+    assert.equal(status, 200);
+    // Словарь кредитов по типам: { plan: 10, topup: 2.5 } → 12.5
+    assert.equal(data.wallet.balance_usd, 12.5);
+    const [short, long] = data.windows;
+    // Новые поля кредитов (snake_case, строками)
+    assert.equal(short.spent_usd, 0.5);
+    assert.equal(short.cap_usd, 5);
+    // Старые USD-поля всё ещё читаются
+    assert.equal(long.spent_usd, 3);
+    assert.equal(long.cap_usd, 0);
+  } finally {
+    await mock.close();
+  }
+});
+
 test('фолбэк окон из профиля: /v1/me/windows 404 → user.windows (snake_case)', async () => {
   const mock = await startSeloraUpstream({
     routes: {
       '/v1/me/windows': { code: 404, body: { error: 'not_found' } },
+      '/v1/me/balance': { code: 404, body: { error: 'not_found' } },
       '/v1/me': {
         body: {
           user: {

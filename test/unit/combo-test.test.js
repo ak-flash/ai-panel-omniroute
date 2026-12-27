@@ -144,6 +144,28 @@ test('Selora получает локальный id без префикса selo
   assert.equal(JSON.parse(request.options.body).model, 'kimi-k3.1-pro');
 });
 
+test('Token Harbor получает локальный id без префикса tokenharbor/', async () => {
+  let request;
+  globalThis.fetch = async (url, options) => {
+    request = { url, options };
+    return completion('pong');
+  };
+  await testComboModel('tokenharbor/deepseek-v4.1-flash-1017', 'tokenharbor', true);
+  assert.equal(request.url, '/proxy/tokenharbor/v1/chat/completions');
+  assert.equal(JSON.parse(request.options.body).model, 'deepseek-v4.1-flash-1017');
+});
+
+test('Experiential Labs получает локальный id без префикса experiential/', async () => {
+  let request;
+  globalThis.fetch = async (url, options) => {
+    request = { url, options };
+    return completion('pong');
+  };
+  await testComboModel('experiential/gpt-test', 'experiential', true);
+  assert.equal(request.url, '/proxy/experiential/v1/chat/completions');
+  assert.equal(JSON.parse(request.options.body).model, 'gpt-test');
+});
+
 test('OpenRouter сохраняет префикс provider/model', async () => {
   let request;
   globalThis.fetch = async (url, options) => {

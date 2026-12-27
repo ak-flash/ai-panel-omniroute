@@ -13,7 +13,7 @@ import { markSuccess, markFailure, withRetry, failureReason } from '../page-stat
 import { keyForProvider, vaultGetJson } from '../settings.js';
 import { onEvent } from '../events.js';
 import { start } from '../boot.js';
-import { fmtUsd, compact, dur, num, pct, barClass } from '../formatters.js';
+import { fmtUsd, fmtCredits, compact, dur, num, pct, barClass } from '../formatters.js';
 import { loadComboList, comboTargets } from '../combos.js';
 import { createWalletCard } from '../cards/wallet-card.js';
 import { initProviderCardSorting } from '../provider-card-sort.js';
@@ -586,8 +586,14 @@ function renderSeloraCard(data) {
   const $err = $id('selora-error');
   if ($err) $err.hidden = true;
 
+  // Selora тарифицируется кредитами (1 кредит = 1 USD): баланс приходит
+  // числом в balance_usd, а подпись «cr» вместо «$» задаёт currency.
+  // Окна расхода при этом отдаются в USD (у них своя currency).
+  const wallet = data.wallet || {};
+  const money = wallet.currency === 'credits' ? fmtCredits : fmtUsd;
+
   const balance = $id('selora-balance');
-  if (balance) balance.textContent = fmtUsd((data.wallet || {}).balance_usd);
+  if (balance) balance.textContent = money(wallet.balance_usd);
 
   const plan = $id('selora-plan');
   const planLabel = data.plan ? String(data.plan).trim() : '';
@@ -596,11 +602,13 @@ function renderSeloraCard(data) {
     plan.hidden = !planLabel;
   }
 
-  // Окна: сессия (short) и неделя (long) — формат как в главной ленте
+  // Окна: сессия (short) и неделя (long) — формат как в главной ленте.
+  // Окна Selora в USD, даже когда кошелёк в кредитах.
   const list = Array.isArray(data.windows) ? data.windows : [];
   const byKind = Object.fromEntries(list.map(w => [w.kind, w]));
-  renderSeloraWindow(byKind.short, 'selora-session');
-  renderSeloraWindow(byKind.long, 'selora-week');
+  const windowMoney = w => (w && w.currency === 'credits' ? fmtCredits : fmtUsd);
+  renderSeloraWindow(byKind.short, 'selora-session', windowMoney(byKind.short));
+  renderSeloraWindow(byKind.long, 'selora-week', windowMoney(byKind.long));
 }
 
 const loadSeloraCard = createWalletCard({
@@ -614,7 +622,7 @@ const loadSeloraCard = createWalletCard({
   render: renderSeloraCard,
 });
 
-function renderSeloraWindow(w, prefix) {
+function renderSeloraWindow(w, prefix, money = fmtUsd) {
   const $value = $id(prefix + '-value');
   if (!$value) return;
   if (!w) {
@@ -628,11 +636,11 @@ function renderSeloraWindow(w, prefix) {
   if (meta) meta.textContent = dur(w.window_sec);
 
   $value.replaceChildren(
-    span('val-used', fmtUsd(w.spent_usd)),
+    span('val-used', money(w.spent_usd)),
     GAP(),
     span('val-sep', '/'),
     GAP(),
-    span('val-limit', w.cap_usd ? fmtUsd(w.cap_usd) : '∞')
+    span('val-limit', w.cap_usd ? money(w.cap_usd) : '∞')
   );
 
   const p = w.cap_usd ? pct(w.spent_usd, w.cap_usd) : 0;
@@ -654,8 +662,8 @@ function renderSeloraWindow(w, prefix) {
     progress.setAttribute(
       'aria-valuetext',
       w.cap_usd
-        ? `${fmtUsd(w.spent_usd)} из ${fmtUsd(w.cap_usd)}`
-        : `${fmtUsd(w.spent_usd)} без лимита`
+        ? `${money(w.spent_usd)} из ${money(w.cap_usd)}`
+        : `${money(w.spent_usd)} без лимита`
     );
   }
 

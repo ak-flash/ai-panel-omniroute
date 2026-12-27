@@ -8,14 +8,21 @@
 // mock-upstream).
 //
 // Эндпоинты:
-//   GET /v1/me          → профиль: план, кошелёк, окна (план, fallback)
-//   GET /v1/me/windows  → окна расхода: session (4 ч) и week (7 д)
+//   GET /v1/me          → профиль: план, кошелёк (credit_balance), окна (fallback)
+//   GET /v1/me/balance  → кошелёк + usage_7d + weekly_window
+//   GET /v1/me/windows  → окна расхода: session (5 ч) и week (168 ч)
 //   GET /v1/models      → каталог моделей с ценами за 1M токенов
 //
 // Авторизация: x-api-key <sk-gw-…> (принимается и Bearer).
 // Ответы нормализуются в формат панели (как у xKiro):
-//   usage → { plan, wallet: { balance_usd }, windows: [{ kind, … }] }
+//   usage → { plan, wallet: { balance_usd, currency }, windows: [{ kind, … }] }
 //   models → { data: [{ id, display_name, pricing: { input, output } }] }
+//
+// Тарификация: баланс кошелька Selora — в кредитах (1 кредит = 1 USD),
+// поэтому кредиты кладутся в *числовое* поле balance_usd, а
+// wallet.currency: 'credits' говорит фронтенду подписать их «cr», а не
+// «$». Окна расхода (usedUsd/limitUsd) по-прежнему в USD и несут
+// currency: 'USD'. Старые USD-поля остаются фолбэком.
 // ============================================================
 
 const { createProviderClient, apiKeyAuth } = require('../src/provider-client');
@@ -30,8 +37,8 @@ const DEFAULT_URL = 'https://api.selora.lol'; // вшит в фабрику — 
 // Таймаут запросов к API провайдера
 const REQUEST_TIMEOUT_MS = 20000;
 
-// Длительности окон Selora: короткое — 4-часовая сессия,
-// длинное — скользящая неделя
+// Длительности окон Selora по умолчанию (если в ответе нет windowHours):
+// короткое — 4-часовая сессия, длинное — скользящая неделя
 const SHORT_WINDOW_SEC = 4 * 3600;
 const LONG_WINDOW_SEC = 7 * 24 * 3600;
 
@@ -87,12 +94,43 @@ function createSeloraProvider(config = {}) {
   };
 
   /**
+   * Сумма в кредитах или USD из поля, которое может быть числом,
+   * строкой или объектом вида { amount, balance, usd, credits, value }.
+   */
+  const amountOf = v => {
+    if (v == null || v === '') return null;
+    if (typeof v === 'object') {
+      // Набор кредитов может приходить словарём по типу: { plan: 12, topup: 3 }
+      const inner = pick(v, ['amount', 'balance', 'usd', 'credits', 'value']);
+      if (inner != null) return toNum(inner);
+      const parts = Object.values(v).filter(x => x != null && x !== '' && typeof x !== 'object');
+      if (!parts.length) return null;
+      return parts.reduce((sum, x) => sum + toNum(x), 0);
+    }
+    const n = Number(v);
+    return Number.isFinite(n) ? n : null;
+  };
+
+  // Поля баланса кошелька: кредиты (новая тарификация) → USD → кошелёк/профиль.
+  // Реально /v1/me отдаёт wallet.credit_balance (плюс balance/available/holds).
+  const BALANCE_FIELDS = [
+    'credit_balance',
+    'credits',
+    'credits_balance',
+    'balance_credits',
+    'available',
+    'balance',
+    'balance_usd',
+  ];
+
+  /**
    * Окно расхода Selora → формат панели. Секунды до сброса берутся
-   * из resetsInMs (число) или resetsAt (ISO-строка).
+   * из resetsInMs (число) или resetsAt (ISO-строка), длина окна —
+   * из windowHours, если он есть (реально: 5 ч и 168 ч).
    */
   function normalizeWindow(raw, kind, windowSec) {
-    const spent = pick(raw, ['usedUsd', 'used_usd']);
-    const cap = pick(raw, ['limitUsd', 'limit_usd']);
+    const spent = pick(raw, ['usedCredits', 'used_credits', 'usedUsd', 'used_usd']);
+    const cap = pick(raw, ['limitCredits', 'limit_credits', 'limitUsd', 'limit_usd']);
     let resetsInSec = 0;
     const ms = pick(raw, ['resetsInMs', 'resets_in_ms']);
     if (ms != null) {
@@ -101,26 +139,32 @@ function createSeloraProvider(config = {}) {
       const at = Date.parse(String(pick(raw, ['resetsAt', 'resets_at']) || ''));
       if (Number.isFinite(at)) resetsInSec = Math.max(0, Math.floor((at - Date.now()) / 1000));
     }
+    const hours = toNum(pick(raw, ['windowHours', 'window_hours']));
+    const spentNum = amountOf(spent);
+    const capNum = raw.unlimited === true ? 0 : amountOf(cap);
     return {
       kind,
-      spent_usd: spent == null ? 0 : toNum(spent),
-      // limitUsd "0" — окно без лимита: фронтенд не показывает процент
-      cap_usd: cap == null ? 0 : toNum(cap),
-      window_sec: windowSec,
+      spent_usd: spentNum == null ? 0 : spentNum,
+      // limit "0" — окно без лимита: фронтенд не показывает процент
+      cap_usd: capNum == null ? 0 : capNum,
+      window_sec: hours > 0 ? Math.round(hours * 3600) : windowSec,
       resets_in_sec: resetsInSec,
+      // Окна отдаются в USD; кредиты тарификации касаются кошелька
+      currency: 'USD',
     };
   }
 
-  // GET /v1/me + /v1/me/windows → статистика в формате панели
+  // GET /v1/me + /v1/me/balance + /v1/me/windows → статистика в формате панели
   async function getUsage(key = '') {
     const credential = { key: key || apiKey };
-    const [meRes, winRes] = await Promise.all([
+    const [meRes, balRes, winRes] = await Promise.all([
       client.get('/v1/me', { credential }),
+      client.get('/v1/me/balance', { credential }),
       client.get('/v1/me/windows', { credential }),
     ]);
 
     // 401 от любого эндпоинта — ключ не принят
-    if (meRes.status === 401 || winRes.status === 401) {
+    if (meRes.status === 401 || balRes.status === 401 || winRes.status === 401) {
       return { status: 401, data: { ...UNAUTHORIZED } };
     }
     if (meRes.status !== 200) return meRes;
@@ -130,21 +174,35 @@ function createSeloraProvider(config = {}) {
     const plan = me.plan && typeof me.plan === 'object' ? me.plan : {};
     const wallet = me.wallet && typeof me.wallet === 'object' ? me.wallet : {};
 
-    const balanceRaw = wallet.balance != null ? wallet.balance : user.balance_usd;
-    const balance = balanceRaw != null ? toNum(balanceRaw) : null;
+    // Баланс: /v1/me/balance (wallet.credit_balance) → кошелёк профиля → user.balance_usd
+    const balBody =
+      balRes.status === 200 && balRes.data && typeof balRes.data === 'object'
+        ? balRes.data.data && typeof balRes.data.data === 'object'
+          ? balRes.data.data
+          : balRes.data
+        : {};
+    const balWallet =
+      balBody.wallet && typeof balBody.wallet === 'object' ? balBody.wallet : balBody;
+    const balanceRaw =
+      amountOf(pick(balWallet, BALANCE_FIELDS)) ??
+      amountOf(pick(wallet, BALANCE_FIELDS)) ??
+      amountOf(user.balance_usd);
 
     // Окна: приоритет — /v1/me/windows (использование/лимит/сброс);
-    // 404 или сбой — фолбэк на краткие окна из профиля (used_usd/limit_usd)
+    // 404 или сбой — фолбэк на окна из /v1/me/balance (session из
+    // weekly_window нет, поэтому только неделя) или из профиля
     let sessionRaw;
     let weekRaw;
     if (winRes.status === 200) {
       const w = winRes.data && typeof winRes.data === 'object' ? winRes.data : {};
-      sessionRaw = w.session || null;
-      weekRaw = w.week || null;
+      // Окна могут лежать на верхнем уровне или внутри data
+      const ww = w.data && typeof w.data === 'object' ? w.data : w;
+      sessionRaw = ww.session || null;
+      weekRaw = ww.week || null;
     } else {
       const uw = user.windows && typeof user.windows === 'object' ? user.windows : {};
       sessionRaw = uw.session || null;
-      weekRaw = uw.week || null;
+      weekRaw = uw.week || balBody.weekly_window || null;
     }
 
     const windows = [];
@@ -155,7 +213,18 @@ function createSeloraProvider(config = {}) {
       status: 200,
       data: {
         plan: plan.name || user.plan_id || '',
-        wallet: { balance_usd: balance },
+        // Кредиты кошелька (1 кредит = 1 USD) в числовом поле баланса,
+        // currency говорит фронтенду подписать их «cr»
+        wallet: { balance_usd: balanceRaw, currency: 'credits' },
+        // Расход за 7 дней из /v1/me/balance (если эндпоинт ответил)
+        usage_7d:
+          balBody.usage_7d && typeof balBody.usage_7d === 'object'
+            ? {
+                spend_usd: amountOf(balBody.usage_7d.spend_usd),
+                requests: amountOf(balBody.usage_7d.requests),
+                total_tokens: amountOf(balBody.usage_7d.total_tokens),
+              }
+            : null,
         windows,
         free_tokens: null,
       },

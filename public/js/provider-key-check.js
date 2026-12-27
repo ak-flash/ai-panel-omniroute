@@ -11,7 +11,7 @@
    ============================================================ */
 
 import { MARK_OK, MARK_X } from './dom.js';
-import { fmtUsd } from './formatters.js';
+import { fmtUsd, fmtCredits } from './formatters.js';
 
 /** Баланс из ответа провайдера; отсутствие баланса — это 0. */
 function balanceOf(data) {
@@ -143,7 +143,11 @@ export function successLine(descriptor, data) {
   const base = descriptor.label + ' ' + MARK_OK + ' ' + descriptor.noun + ' работает';
   if (!descriptor.showsBalance) return base;
   const plan = descriptor.planPrefix && data && data.plan ? descriptor.planPrefix + data.plan : '';
-  return base + ' — баланс: ' + fmtUsd(balanceOf(data)) + plan;
+  // Кредиты (Selora) считаются в тех же числовых полях, но подписываются «cr»
+  const wallet = (data && data.wallet) || {};
+  const balance =
+    wallet.currency === 'credits' ? fmtCredits(balanceOf(data)) : fmtUsd(balanceOf(data));
+  return base + ' — баланс: ' + balance + plan;
 }
 
 /** Строка «ключ не прошёл проверку…» для ошибки. */
