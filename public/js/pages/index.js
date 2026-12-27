@@ -5,7 +5,7 @@
    ============================================================ */
 
 import { session, PROVIDER_FALLBACK } from '../session.js';
-import { $id, span, GAP } from '../dom.js';
+import { $id, span, GAP, setIcon } from '../dom.js';
 import { setStatus, touchUpdated } from '../topbar.js';
 import { hideBanner } from '../banner.js';
 import { providerRequest } from '../api.js';
@@ -13,7 +13,7 @@ import { markSuccess, markFailure, withRetry, failureReason } from '../page-stat
 import { keyForProvider, vaultGetJson } from '../settings.js';
 import { onEvent } from '../events.js';
 import { start } from '../boot.js';
-import { fmtUsd, fmtCredits, compact, dur, num, pct, barClass } from '../formatters.js';
+import { fmtUsd, compact, dur, num, pct, barClass } from '../formatters.js';
 import { loadComboList, comboTargets } from '../combos.js';
 import { createWalletCard } from '../cards/wallet-card.js';
 import { initProviderCardSorting } from '../provider-card-sort.js';
@@ -577,7 +577,25 @@ const loadTookenClubCard = createWalletCard({
   render: renderTookenClubCard,
 });
 
-/* ---------- Selora: карточка баланса и окон на главной ---------- */
+/* ---------- Selora: карточка баланса, подписки и окон на главной ---------- */
+
+/** Дата окончания подписки полностью: «27 декабря 2027 г.» */
+export function subscriptionDate(sub) {
+  if (!sub || !sub.ends_at) return '';
+  const d = new Date(sub.ends_at);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
+}
+
+/** Короткий текст подписки для подсказки: дни + дата окончания. */
+export function subscriptionText(sub) {
+  const date = subscriptionDate(sub);
+  if (!date) return '';
+  const days = Number(sub.days_left) || 0;
+  const left = days <= 0 ? 'истекла' : 'осталось ' + days + ' дн';
+  const trial = sub.trial ? ' (пробная)' : '';
+  return 'Подписка' + trial + ': ' + left + ' · до ' + date;
+}
 
 function renderSeloraCard(data) {
   const $card = $id('selora-card');
@@ -586,14 +604,27 @@ function renderSeloraCard(data) {
   const $err = $id('selora-error');
   if ($err) $err.hidden = true;
 
-  // Selora тарифицируется кредитами (1 кредит = 1 USD): баланс приходит
-  // числом в balance_usd, а подпись «cr» вместо «$» задаёт currency.
-  // Окна расхода при этом отдаются в USD (у них своя currency).
   const wallet = data.wallet || {};
-  const money = wallet.currency === 'credits' ? fmtCredits : fmtUsd;
-
   const balance = $id('selora-balance');
-  if (balance) balance.textContent = money(wallet.balance_usd);
+  if (balance) balance.textContent = fmtUsd(wallet.balance_usd);
+
+  // Подписка: иконка календаря + число дней, дата окончания — в подсказке
+  const subLine = $id('selora-sub');
+  const sub = data.subscription;
+  if (subLine) {
+    const date = subscriptionDate(sub);
+    if (date) {
+      const days = Number(sub.days_left) || 0;
+      const label = days <= 0 ? 'истекла' : days + ' дн';
+      setIcon(subLine, 'calendar');
+      subLine.append(document.createTextNode(label));
+      subLine.title = subscriptionText(sub);
+      subLine.setAttribute('aria-label', subscriptionText(sub));
+      subLine.hidden = false;
+    } else {
+      subLine.hidden = true;
+    }
+  }
 
   const plan = $id('selora-plan');
   const planLabel = data.plan ? String(data.plan).trim() : '';
@@ -602,13 +633,34 @@ function renderSeloraCard(data) {
     plan.hidden = !planLabel;
   }
 
-  // Окна: сессия (short) и неделя (long) — формат как в главной ленте.
-  // Окна Selora в USD, даже когда кошелёк в кредитах.
+  // Использование за 7 дней: расход в USD и объём в токенах
+  const usage = data.usage_7d || null;
+  const usageEl = $id('selora-usage');
+  if (usageEl) {
+    const tokens =
+      usage && Number.isFinite(Number(usage.total_tokens)) ? Number(usage.total_tokens) : 0;
+    const spend = usage && Number.isFinite(Number(usage.spend_usd)) ? Number(usage.spend_usd) : 0;
+    const requests = usage && Number.isFinite(Number(usage.requests)) ? Number(usage.requests) : 0;
+    if (usage && (tokens > 0 || spend > 0)) {
+      usageEl.replaceChildren(
+        span('val-used', compact(tokens)),
+        GAP(),
+        span('val-sep', 'ток ·'),
+        GAP(),
+        span('val-limit', fmtUsd(spend)),
+        ...(requests > 0 ? [GAP(), span('val-sep', '· ' + requests + ' запр.')] : [])
+      );
+      usageEl.hidden = false;
+    } else {
+      usageEl.hidden = true;
+    }
+  }
+
+  // Окна: сессия (short) и неделя (long) — в USD
   const list = Array.isArray(data.windows) ? data.windows : [];
   const byKind = Object.fromEntries(list.map(w => [w.kind, w]));
-  const windowMoney = w => (w && w.currency === 'credits' ? fmtCredits : fmtUsd);
-  renderSeloraWindow(byKind.short, 'selora-session', windowMoney(byKind.short));
-  renderSeloraWindow(byKind.long, 'selora-week', windowMoney(byKind.long));
+  renderSeloraWindow(byKind.short, 'selora-session');
+  renderSeloraWindow(byKind.long, 'selora-week');
 }
 
 const loadSeloraCard = createWalletCard({
@@ -622,7 +674,7 @@ const loadSeloraCard = createWalletCard({
   render: renderSeloraCard,
 });
 
-function renderSeloraWindow(w, prefix, money = fmtUsd) {
+function renderSeloraWindow(w, prefix) {
   const $value = $id(prefix + '-value');
   if (!$value) return;
   if (!w) {
@@ -635,12 +687,15 @@ function renderSeloraWindow(w, prefix, money = fmtUsd) {
   const meta = $id(prefix + '-dur');
   if (meta) meta.textContent = dur(w.window_sec);
 
+  // Использование: токены, если upstream их отдал, иначе потраченная сумма
+  const tokens = Number(w.tokens);
+  const hasTokens = Number.isFinite(tokens) && tokens > 0;
   $value.replaceChildren(
-    span('val-used', money(w.spent_usd)),
+    span('val-used', hasTokens ? compact(tokens) : fmtUsd(w.spent_usd)),
     GAP(),
     span('val-sep', '/'),
     GAP(),
-    span('val-limit', w.cap_usd ? money(w.cap_usd) : '∞')
+    span('val-limit', w.cap_usd ? fmtUsd(w.cap_usd) : '∞')
   );
 
   const p = w.cap_usd ? pct(w.spent_usd, w.cap_usd) : 0;
@@ -662,8 +717,8 @@ function renderSeloraWindow(w, prefix, money = fmtUsd) {
     progress.setAttribute(
       'aria-valuetext',
       w.cap_usd
-        ? `${money(w.spent_usd)} из ${money(w.cap_usd)}`
-        : `${money(w.spent_usd)} без лимита`
+        ? `${fmtUsd(w.spent_usd)} из ${fmtUsd(w.cap_usd)}`
+        : `${fmtUsd(w.spent_usd)} без лимита`
     );
   }
 

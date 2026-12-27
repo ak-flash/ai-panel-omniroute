@@ -14,16 +14,6 @@ export function fmtUsd(v) {
   );
 }
 
-export function fmtCredits(v) {
-  const n = typeof v === 'string' ? parseFloat(v) : v;
-  return (
-    (Number.isFinite(n) ? n : 0).toLocaleString('en-US', {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    }) + ' cr'
-  );
-}
-
 export function fmtPrice(v) {
   if (v == null || !Number.isFinite(Number(v))) return '—';
   return (

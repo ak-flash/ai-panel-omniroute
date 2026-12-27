@@ -17,34 +17,52 @@ const { json, getFreePort } = require('../helpers');
 
 const CONFIG_KEY = 'sk-gw-config-123';
 
-/** Профиль из GET /v1/me (план + кошелёк; окна здесь — фолбэк). */
+/** Профиль из GET /v1/me (план + кошелёк + срок подписки; окна — фолбэк). */
 function meBody() {
   return {
     user: { id: 'u_1', plan_id: 'starter', balance_usd: 42.5 },
     plan: { name: 'Pro' },
-    wallet: { credits: '42.50' },
+    plan_term: {
+      kind: 'paid',
+      plan_name: 'Pro',
+      started_at: new Date(Date.now() - 10 * 24 * 3600 * 1000).toISOString(),
+      ends_at: new Date(Date.now() + 20 * 24 * 3600 * 1000).toISOString(),
+      duration_days: 30,
+    },
+    wallet: { balance: '42.50', credit_balance: '160.00' },
   };
 }
 
-/** Баланс из GET /v1/me/balance: кредиты вместо долларов. */
+/** Кошелёк из GET /v1/me/balance: деньги в USD и расход за 7 дней. */
 function balanceBody() {
-  return { credits: 42.5, updated_at: new Date().toISOString() };
+  return {
+    wallet: { balance: '42.50', credit_balance: '160.00' },
+    usage_7d: {
+      spend_usd: '12.5',
+      requests: 40,
+      input_tokens: '900000',
+      output_tokens: '100000',
+      total_tokens: '1000000',
+    },
+  };
 }
 
 /** Окна из GET /v1/me/windows: camelCase, сброс в ms и ISO-строкой. */
 function windowsBody() {
   return {
     session: {
-      usedCredits: 1.25,
-      limitCredits: 5,
+      usedUsd: 1.25,
+      limitUsd: 5,
       resetsInMs: 7200000,
+      windowHours: 5,
       enforced: true,
       exhausted: false,
     },
     week: {
-      usedCredits: 18.4,
-      limitCredits: 100,
+      usedUsd: 18.4,
+      limitUsd: 100,
       resetsAt: new Date(Date.now() + 3 * 24 * 3600 * 1000).toISOString(),
+      windowHours: 168,
       enforced: true,
       exhausted: false,
     },
@@ -137,30 +155,44 @@ test('getUsage: /v1/me + /v1/me/balance + /v1/me/windows → план, бала�
     const { status, data } = await provider.getUsage();
     assert.equal(status, 200);
     assert.equal(data.plan, 'Pro');
-    // Кредиты — в числовом поле баланса, валюта помечена отдельно
+    // Баланс кошелька — деньги в USD (wallet.balance), кредиты отдельно
     assert.equal(data.wallet.balance_usd, 42.5);
-    assert.equal(data.wallet.currency, 'credits');
+    assert.equal(data.wallet.currency, 'USD');
+    assert.equal(data.wallet.credits, 160);
     assert.equal(data.free_tokens, null);
+
+    // Подписка: дата окончания и сколько дней осталось
+    assert.ok(data.subscription, 'subscription есть');
+    assert.equal(data.subscription.plan, 'Pro');
+    assert.equal(data.subscription.days_left, 20);
+    assert.ok(data.subscription.seconds_left > 19 * 24 * 3600);
+
+    // Расход за 7 дней: деньги и токены
+    assert.equal(data.usage_7d.spend_usd, 12.5);
+    assert.equal(data.usage_7d.total_tokens, 1000000);
+    assert.equal(data.usage_7d.input_tokens, 900000);
+    assert.equal(data.usage_7d.output_tokens, 100000);
+    assert.equal(data.usage_7d.requests, 40);
 
     // Все запросы ушли с ключом из config
     const urls = mock.seen.map(r => r.url).sort();
     assert.deepEqual(urls, ['/v1/me', '/v1/me/balance', '/v1/me/windows']);
     assert.ok(mock.seen.every(r => r.key === CONFIG_KEY));
 
-    // Короткое окно — 4-часовая сессия
+    // Короткое окно — 5-часовая сессия (windowHours)
     assert.equal(data.windows.length, 2);
     const [short, long] = data.windows;
     assert.equal(short.kind, 'short');
     assert.equal(short.spent_usd, 1.25);
     assert.equal(short.cap_usd, 5);
-    assert.equal(short.window_sec, 4 * 3600);
+    assert.equal(short.window_sec, 5 * 3600);
     assert.equal(short.resets_in_sec, 7200);
 
     // Длинное — скользящая неделя; сброс из ISO-строки resetsAt
     assert.equal(long.kind, 'long');
     assert.equal(long.spent_usd, 18.4);
     assert.equal(long.cap_usd, 100);
-    assert.equal(long.window_sec, 7 * 24 * 3600);
+    assert.equal(long.window_sec, 168 * 3600);
     // 3 дня с небольшим допуском на округление и ход времени в тесте
     assert.ok(long.resets_in_sec >= 3 * 24 * 3600 - 10, 'resets_in_sec: ' + long.resets_in_sec);
     assert.ok(long.resets_in_sec <= 3 * 24 * 3600);
@@ -180,13 +212,25 @@ test('клиентский ключ приоритетнее ключа из con
   }
 });
 
-test('реальная форма ответа Selora: credit_balance, окна в USD, windowHours', async () => {
+test('реальная форма ответа Selora: баланс в USD, кредиты отдельно, окна и токены', async () => {
   const mock = await startSeloraUpstream({
     routes: {
       '/v1/me': {
         body: {
-          user: { id: 'u_1', plan_id: 'lunar', status: 'trial' },
+          user: {
+            id: 'u_1',
+            plan_id: 'lunar',
+            status: 'trial',
+            trial_until: new Date(Date.now() + 5 * 24 * 3600 * 1000).toISOString(),
+          },
           plan: { id: 'lunar', name: 'Lunar', credits: 1680 },
+          plan_term: {
+            kind: 'paid',
+            plan_name: 'Lunar',
+            started_at: new Date(Date.now() - 30 * 24 * 3600 * 1000).toISOString(),
+            ends_at: new Date(Date.now() + 335 * 24 * 3600 * 1000).toISOString(),
+            duration_days: 365,
+          },
           wallet: {
             balance: '6.84000000',
             credit_balance: '40.00000000',
@@ -202,6 +246,8 @@ test('реальная форма ответа Selora: credit_balance, окна 
           usage_7d: {
             spend_usd: '89.96562618',
             requests: 1660,
+            input_tokens: '90125306',
+            output_tokens: '688888',
             total_tokens: '90814194',
           },
           weekly_window: {
@@ -241,13 +287,19 @@ test('реальная форма ответа Selora: credit_balance, окна 
     const { status, data } = await provider.getUsage();
     assert.equal(status, 200);
     assert.equal(data.plan, 'Lunar');
-    // Баланс — кредиты кошелька (credit_balance), а не balance
-    assert.equal(data.wallet.balance_usd, 40);
-    assert.equal(data.wallet.currency, 'credits');
-    // Расход за 7 дней из /v1/me/balance
+    // Баланс — деньги кошелька (wallet.balance = 6.84 USD), кредиты отдельно
+    assert.equal(data.wallet.balance_usd, 6.84);
+    assert.equal(data.wallet.currency, 'USD');
+    assert.equal(data.wallet.credits, 40);
+    // Подписка: окончание из plan_term, а не истёкший trial_until
+    assert.equal(data.subscription.plan, 'Lunar');
+    assert.equal(data.subscription.days_left, 335);
+    assert.equal(data.subscription.trial, false);
+    // Расход за 7 дней: деньги и токены
     assert.equal(data.usage_7d.spend_usd, 89.96562618);
     assert.equal(data.usage_7d.requests, 1660);
     assert.equal(data.usage_7d.total_tokens, 90814194);
+    assert.equal(data.usage_7d.output_tokens, 688888);
     // Окна — в USD, длина из windowHours (5 ч и 168 ч)
     const [short, long] = data.windows;
     assert.equal(short.currency, 'USD');
@@ -269,7 +321,7 @@ test('фолбэк недели из /v1/me/balance, когда /v1/me/windows �
       '/v1/me/windows': { code: 404, body: { error: 'not_found' } },
       '/v1/me/balance': {
         body: {
-          wallet: { credit_balance: '40.00000000' },
+          wallet: { balance: '6.84000000' },
           weekly_window: {
             used_usd: '0.47914318',
             limit_usd: '9.2400000000000000',
@@ -283,7 +335,7 @@ test('фолбэк недели из /v1/me/balance, когда /v1/me/windows �
     const provider = createSeloraProvider({ url: mock.url, apiKey: CONFIG_KEY });
     const { status, data } = await provider.getUsage();
     assert.equal(status, 200);
-    assert.equal(data.wallet.balance_usd, 40);
+    assert.equal(data.wallet.balance_usd, 6.84);
     // Сессии в /v1/me/balance нет — только неделя
     assert.equal(data.windows.length, 1);
     const [week] = data.windows;
@@ -296,10 +348,10 @@ test('фолбэк недели из /v1/me/balance, когда /v1/me/windows �
   }
 });
 
-test('баланс кредитов: /v1/me/balance важнее профиля, объект кредитов суммируется', async () => {
+test('баланс: /v1/me/balance важнее профиля, объект-словарь суммируется', async () => {
   const mock = await startSeloraUpstream({
     routes: {
-      '/v1/me/balance': { body: { data: { credits: { plan: 10, topup: 2.5 } } } },
+      '/v1/me/balance': { body: { data: { balance: { plan: 10, topup: 2.5 } } } },
       '/v1/me/windows': {
         body: {
           session: { used_credits: '0.5', limit_credits: '5', resets_in_ms: 1000 },
@@ -312,7 +364,7 @@ test('баланс кредитов: /v1/me/balance важнее профиля,
     const provider = createSeloraProvider({ url: mock.url, apiKey: CONFIG_KEY });
     const { status, data } = await provider.getUsage();
     assert.equal(status, 200);
-    // Словарь кредитов по типам: { plan: 10, topup: 2.5 } → 12.5
+    // Словарь по типам: { plan: 10, topup: 2.5 } → 12.5
     assert.equal(data.wallet.balance_usd, 12.5);
     const [short, long] = data.windows;
     // Новые поля кредитов (snake_case, строками)

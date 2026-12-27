@@ -630,6 +630,36 @@
   font-size: var(--fs-md);
 }
 
+/* Selora: строка подписки (иконка + дни) в шапке и строка использования */
+.selora-sub {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  align-self: center;
+  padding: 2px 8px;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text-muted);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 99px;
+  white-space: nowrap;
+  cursor: help;
+}
+
+.selora-sub .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.selora-usage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px;
+  margin: 0 0 12px;
+}
+
 /* Подсказки и ошибки внутри карточек — контрастнее на подложке карточки */
 .provider-card .hint {
   color: var(--text-muted);

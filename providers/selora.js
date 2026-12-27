@@ -111,16 +111,16 @@ function createSeloraProvider(config = {}) {
     return Number.isFinite(n) ? n : null;
   };
 
-  // Поля баланса кошелька: кредиты (новая тарификация) → USD → кошелёк/профиль.
-  // Реально /v1/me отдаёт wallet.credit_balance (плюс balance/available/holds).
+  // Поля баланса кошелька: сначала USD-баланс, затем кредиты.
+  // Реально /v1/me отдаёт wallet.balance (6.84 USD) и credit_balance (40).
   const BALANCE_FIELDS = [
+    'balance',
+    'balance_usd',
     'credit_balance',
     'credits',
     'credits_balance',
     'balance_credits',
     'available',
-    'balance',
-    'balance_usd',
   ];
 
   /**
@@ -131,6 +131,9 @@ function createSeloraProvider(config = {}) {
   function normalizeWindow(raw, kind, windowSec) {
     const spent = pick(raw, ['usedCredits', 'used_credits', 'usedUsd', 'used_usd']);
     const cap = pick(raw, ['limitCredits', 'limit_credits', 'limitUsd', 'limit_usd']);
+    const tokens = amountOf(
+      pick(raw, ['tokensUsed', 'tokens_used', 'totalTokens', 'total_tokens'])
+    );
     let resetsInSec = 0;
     const ms = pick(raw, ['resetsInMs', 'resets_in_ms']);
     if (ms != null) {
@@ -147,9 +150,10 @@ function createSeloraProvider(config = {}) {
       spent_usd: spentNum == null ? 0 : spentNum,
       // limit "0" — окно без лимита: фронтенд не показывает процент
       cap_usd: capNum == null ? 0 : capNum,
+      // Использование в токенах (если upstream их отдаёт)
+      tokens,
       window_sec: hours > 0 ? Math.round(hours * 3600) : windowSec,
       resets_in_sec: resetsInSec,
-      // Окна отдаются в USD; кредиты тарификации касаются кошелька
       currency: 'USD',
     };
   }
@@ -174,7 +178,7 @@ function createSeloraProvider(config = {}) {
     const plan = me.plan && typeof me.plan === 'object' ? me.plan : {};
     const wallet = me.wallet && typeof me.wallet === 'object' ? me.wallet : {};
 
-    // Баланс: /v1/me/balance (wallet.credit_balance) → кошелёк профиля → user.balance_usd
+    // Баланс: /v1/me/balance (wallet) → кошелёк профиля → user.balance_usd
     const balBody =
       balRes.status === 200 && balRes.data && typeof balRes.data === 'object'
         ? balRes.data.data && typeof balRes.data.data === 'object'
@@ -187,6 +191,28 @@ function createSeloraProvider(config = {}) {
       amountOf(pick(balWallet, BALANCE_FIELDS)) ??
       amountOf(pick(wallet, BALANCE_FIELDS)) ??
       amountOf(user.balance_usd);
+    // Баланс кошелька (wallet.balance) — деньги в USD; кредиты аллокации
+    // (credit_balance) показываются отдельно, если пришли
+    const creditsRaw =
+      amountOf(pick(balWallet, ['credit_balance'])) ?? amountOf(pick(wallet, ['credit_balance']));
+
+    // Подписка: plan_term (started_at/ends_at/duration_days) → поля плана
+    // → пробный период. Отдаём дату окончания и оставшиеся дни/секунды.
+    const term = me.plan_term && typeof me.plan_term === 'object' ? me.plan_term : {};
+    const termEndsAt = pick(term, ['ends_at', 'endsAt']);
+    const endsAtRaw = termEndsAt || pick(user, ['trial_until']);
+    const endsAtMs = Date.parse(String(endsAtRaw || ''));
+    const hasEndsAt = Number.isFinite(endsAtMs);
+    const subscription = hasEndsAt
+      ? {
+          plan: term.plan_name || plan.name || user.plan_id || '',
+          ends_at: new Date(endsAtMs).toISOString(),
+          days_left: Math.max(0, Math.ceil((endsAtMs - Date.now()) / 86400000)),
+          seconds_left: Math.max(0, Math.floor((endsAtMs - Date.now()) / 1000)),
+          // Пробный период — только когда срок взят из trial_until, а не из plan_term
+          trial: !termEndsAt && Boolean(user.trial_until),
+        }
+      : null;
 
     // Окна: приоритет — /v1/me/windows (использование/лимит/сброс);
     // 404 или сбой — фолбэк на окна из /v1/me/balance (session из
@@ -213,15 +239,18 @@ function createSeloraProvider(config = {}) {
       status: 200,
       data: {
         plan: plan.name || user.plan_id || '',
-        // Кредиты кошелька (1 кредит = 1 USD) в числовом поле баланса,
-        // currency говорит фронтенду подписать их «cr»
-        wallet: { balance_usd: balanceRaw, currency: 'credits' },
+        // Баланс кошелька — деньги в USD (wallet.balance)
+        wallet: { balance_usd: balanceRaw, currency: 'USD', credits: creditsRaw },
+        // Подписка: до какого числа и сколько дней осталось
+        subscription,
         // Расход за 7 дней из /v1/me/balance (если эндпоинт ответил)
         usage_7d:
           balBody.usage_7d && typeof balBody.usage_7d === 'object'
             ? {
                 spend_usd: amountOf(balBody.usage_7d.spend_usd),
                 requests: amountOf(balBody.usage_7d.requests),
+                input_tokens: amountOf(balBody.usage_7d.input_tokens),
+                output_tokens: amountOf(balBody.usage_7d.output_tokens),
                 total_tokens: amountOf(balBody.usage_7d.total_tokens),
               }
             : null,
