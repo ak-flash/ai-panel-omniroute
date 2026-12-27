@@ -633,29 +633,6 @@ function renderSeloraCard(data) {
     plan.hidden = !planLabel;
   }
 
-  // Использование за 7 дней: расход в USD и объём в токенах
-  const usage = data.usage_7d || null;
-  const usageEl = $id('selora-usage');
-  if (usageEl) {
-    const tokens =
-      usage && Number.isFinite(Number(usage.total_tokens)) ? Number(usage.total_tokens) : 0;
-    const spend = usage && Number.isFinite(Number(usage.spend_usd)) ? Number(usage.spend_usd) : 0;
-    const requests = usage && Number.isFinite(Number(usage.requests)) ? Number(usage.requests) : 0;
-    if (usage && (tokens > 0 || spend > 0)) {
-      usageEl.replaceChildren(
-        span('val-used', compact(tokens)),
-        GAP(),
-        span('val-sep', 'ток ·'),
-        GAP(),
-        span('val-limit', fmtUsd(spend)),
-        ...(requests > 0 ? [GAP(), span('val-sep', '· ' + requests + ' запр.')] : [])
-      );
-      usageEl.hidden = false;
-    } else {
-      usageEl.hidden = true;
-    }
-  }
-
   // Окна: сессия (short) и неделя (long) — в USD
   const list = Array.isArray(data.windows) ? data.windows : [];
   const byKind = Object.fromEntries(list.map(w => [w.kind, w]));

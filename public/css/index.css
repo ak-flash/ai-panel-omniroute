@@ -652,14 +652,6 @@
   height: 14px;
 }
 
-.selora-usage {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px;
-  margin: 0 0 12px;
-}
-
 /* Подсказки и ошибки внутри карточек — контрастнее на подложке карточки */
 .provider-card .hint {
   color: var(--text-muted);
