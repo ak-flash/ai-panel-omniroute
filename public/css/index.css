@@ -626,7 +626,6 @@
 /* Selora: баланс в шапке — в одну строку с именем провайдера */
 .selora-hero-balance {
   align-self: center;
-  margin-inline-start: auto;
   font-size: var(--fs-md);
 }
 
@@ -636,6 +635,7 @@
   align-items: center;
   gap: 4px;
   align-self: center;
+  margin-inline-start: auto;
   padding: 2px 8px;
   font-size: var(--fs-sm);
   font-weight: 600;
