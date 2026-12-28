@@ -8,10 +8,9 @@ const TOOKEN_BALANCE = {
   windows: [],
 };
 
-const TOOKEN_MODELS = {
-  plan: null,
-  windows: [],
-  models_count: 24,
+const TOOKEN_USAGE_ERROR = {
+  error: 'bad_response',
+  message: 'В ответе /api/usage/token/ нет данных о балансе',
 };
 
 async function mockDashboard(
@@ -66,7 +65,7 @@ test.describe('Главная: карточка Tooken Club', () => {
     await expect(page.locator('#tookenclub-today')).toHaveText('12,34 тыс.');
     await expect(page.locator('#tookenclub-balance-stat')).toBeVisible();
     await expect(page.locator('#tookenclub-today-stat')).toBeVisible();
-    await expect(page.locator('#tookenclub-models-stat')).toBeHidden();
+    await expect(page.locator('#tookenclub-models-stat')).toHaveCount(0);
     await expect(page.locator('#tookenclub-error')).toBeHidden();
   });
 
@@ -81,17 +80,17 @@ test.describe('Главная: карточка Tooken Club', () => {
     }
   });
 
-  test('показывает число моделей, если баланс недоступен', async ({ page }) => {
-    await mockDashboard(page, { usage: TOOKEN_MODELS });
+  test('показывает ошибку, если API не вернул баланс токенов', async ({ page }) => {
+    await mockDashboard(page, { usage: TOOKEN_USAGE_ERROR, usageStatus: 502 });
     await page.goto('/');
     await waitForBoot(page);
 
     const card = page.locator('#tookenclub-card');
     await expect(card).toBeVisible();
-    await expect(page.locator('#tookenclub-models')).toHaveText('24');
-    await expect(page.locator('#tookenclub-models-stat')).toBeVisible();
+    await expect(page.locator('#tookenclub-error')).toContainText('нет данных о балансе');
     await expect(page.locator('#tookenclub-balance-stat')).toBeHidden();
     await expect(page.locator('#tookenclub-today-stat')).toBeHidden();
+    await expect(page.locator('#tookenclub-models-stat')).toHaveCount(0);
   });
 
   test('скрыта, когда ключ Tooken Club не задан', async ({ page }) => {

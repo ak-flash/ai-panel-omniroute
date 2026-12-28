@@ -50,84 +50,158 @@ const MODELS = {
   ],
 };
 
-const ROUTES = {
-  '/balance': { body: { balance: 7658716 } },
-  '/usage': { body: { today_tokens: 12340 } },
-  '/models': { body: MODELS },
+const USAGE_TOKEN = {
+  code: true,
+  message: 'ok',
+  data: {
+    object: 'token_usage',
+    name: 'test key',
+    total_granted: 10000000,
+    total_used: 2341284,
+    total_available: 7658716,
+    unlimited_quota: false,
+    expires_at: 0,
+    user_quota: {
+      total_available: 9000000,
+      total_used: 1000000,
+    },
+  },
 };
 
-test('tookenclub: getUsage читает /balance и отдаёт остаток токенов', async () => {
-  const mock = await startTookenUpstream({ routes: ROUTES });
-  try {
-    const p = createTookenClubProvider({ url: mock.url });
-    const r = await p.getUsage('sk-1');
-    assert.equal(r.status, 200);
-    assert.equal(r.data.wallet.balance_tokens, 7658716);
-    assert.equal(r.data.plan, 'токены');
-    assert.equal(r.data.today_tokens, 12340);
-    assert.deepEqual(r.data.windows, []);
-    assert.equal(mock.seen[1].url, '/usage');
-    assert.equal(mock.seen[0].url, '/balance');
-    assert.equal(mock.seen[0].auth, 'Bearer sk-1');
-  } finally {
-    await mock.close();
-  }
-});
-
-test('tookenclub: getUsage без распознаваемого /balance считает модели', async () => {
-  const mock = await startTookenUpstream({
-    routes: { '/balance': { body: { unexpected: true } }, '/models': { body: MODELS } },
-  });
-  try {
-    const p = createTookenClubProvider({ url: mock.url });
-    const r = await p.getUsage('sk-1');
-    assert.equal(r.status, 200);
-    assert.equal(r.data.wallet, undefined);
-    assert.equal(r.data.models_count, 3);
-    assert.equal(mock.seen[1].url, '/usage');
-    assert.equal(mock.seen[2].url, '/models');
-  } finally {
-    await mock.close();
-  }
-});
-
-test('tookenclub: getUsage суммирует токены только за сегодня', async () => {
-  const today = new Date().toISOString().slice(0, 10);
-  const mock = await startTookenUpstream({
-    routes: {
-      '/balance': { body: { balance: 7658716 } },
-      '/usage': {
-        body: {
-          data: [
-            { date: today, prompt_tokens: 1000, completion_tokens: 2340 },
-            { date: '2020-01-01', total_tokens: 999999 },
-          ],
-        },
+function logResponse() {
+  const now = Math.floor(Date.now() / 1000);
+  return {
+    success: true,
+    message: '',
+    data: [
+      {
+        id: 4,
+        created_at: now,
+        type: 2,
+        model_name: 'gpt-6.3-astra',
+        quota: 123,
+        prompt_tokens: 1000,
+        completion_tokens: 2340,
       },
-    },
-  });
+      {
+        id: 3,
+        created_at: now - 86400,
+        type: 2,
+        model_name: 'gpt-6.3-astra',
+        quota: 999,
+        prompt_tokens: 500,
+        completion_tokens: 999999,
+      },
+      { id: 2, created_at: now, type: 1, quota: 5000000 },
+      { id: 1, created_at: now, type: 5, quota: 100, prompt_tokens: 777 },
+    ],
+  };
+}
+
+function routes(overrides = {}) {
+  return {
+    '/api/usage/token/': { body: USAGE_TOKEN },
+    '/api/log/token': { body: logResponse() },
+    '/models': { body: MODELS },
+    ...overrides,
+  };
+}
+
+test('tookenclub: getUsage читает /api/usage/token/ и /api/log/token', async () => {
+  const mock = await startTookenUpstream({ routes: routes() });
   try {
     const p = createTookenClubProvider({ url: mock.url });
-    const r = await p.getUsage('sk-1');
+    const r = await p.getUsage('tc_live_1');
     assert.equal(r.status, 200);
+    // user_quota аккаунта предпочтительнее остатка отдельного ключа
+    assert.equal(r.data.wallet.balance_tokens, 9000000);
+    assert.equal(r.data.plan, 'токены');
     assert.equal(r.data.today_tokens, 3340);
+    assert.deepEqual(r.data.windows, []);
+    assert.deepEqual(mock.seen.map(s => s.url).sort(), ['/api/log/token', '/api/usage/token/']);
+    assert.ok(mock.seen.every(s => s.auth === 'Bearer tc_live_1'));
   } finally {
     await mock.close();
   }
 });
 
-test('tookenclub: ошибка /usage не скрывает баланс', async () => {
+test('tookenclub: getUsage берёт остаток ключа, если user_quota не пришёл', async () => {
+  const usage = {
+    ...USAGE_TOKEN,
+    data: { ...USAGE_TOKEN.data },
+  };
+  delete usage.data.user_quota;
   const mock = await startTookenUpstream({
-    routes: {
-      '/balance': { body: { balance: 7658716 } },
-      '/usage': { code: 500, body: { error: 'temporary' } },
-    },
+    routes: routes({
+      '/api/usage/token/': { body: usage },
+      '/api/log/token': { body: { success: true, message: '', data: [] } },
+    }),
   });
   try {
     const p = createTookenClubProvider({ url: mock.url });
-    const r = await p.getUsage('sk-1');
+    const r = await p.getUsage('tc_live_1');
     assert.equal(r.status, 200);
     assert.equal(r.data.wallet.balance_tokens, 7658716);
+    assert.equal(r.data.today_tokens, 0);
+  } finally {
+    await mock.close();
+  }
+});
+
+test('tookenclub: getUsage считает только consume-записи за сегодня UTC', async () => {
+  const now = Math.floor(Date.now() / 1000);
+  const body = {
+    success: true,
+    message: '',
+    data: [
+      { created_at: now, type: 2, prompt_tokens: '100', completion_tokens: '20' },
+      { created_at: now - 86400, type: 2, prompt_tokens: 999999, completion_tokens: 1 },
+      { created_at: now, type: 1, prompt_tokens: 5000, completion_tokens: 0 },
+      { created_at: now, type: 5, prompt_tokens: 777, completion_tokens: 0 },
+    ],
+  };
+  const mock = await startTookenUpstream({
+    routes: routes({ '/api/log/token': { body } }),
+  });
+  try {
+    const p = createTookenClubProvider({ url: mock.url });
+    const r = await p.getUsage('tc_live_1');
+    assert.equal(r.status, 200);
+    assert.equal(r.data.today_tokens, 120);
+  } finally {
+    await mock.close();
+  }
+});
+
+test('tookenclub: getUsage без баланса возвращает bad_response, а не модели', async () => {
+  const mock = await startTookenUpstream({
+    routes: routes({ '/api/usage/token/': { body: { code: true, data: { name: 'key' } } } }),
+  });
+  try {
+    const p = createTookenClubProvider({ url: mock.url });
+    const r = await p.getUsage('tc_live_1');
+    assert.equal(r.status, 502);
+    assert.equal(r.data.error, 'bad_response');
+    assert.match(r.data.message, /\/api\/usage\/token\//);
+    assert.equal(r.data.models_count, undefined);
+    assert.equal(
+      mock.seen.some(s => s.url === '/models'),
+      false
+    );
+  } finally {
+    await mock.close();
+  }
+});
+
+test('tookenclub: ошибка /api/log/token не скрывает баланс', async () => {
+  const mock = await startTookenUpstream({
+    routes: routes({ '/api/log/token': { code: 500, body: { error: 'temporary' } } }),
+  });
+  try {
+    const p = createTookenClubProvider({ url: mock.url });
+    const r = await p.getUsage('tc_live_1');
+    assert.equal(r.status, 200);
+    assert.equal(r.data.wallet.balance_tokens, 9000000);
     assert.equal(r.data.today_tokens, null);
   } finally {
     await mock.close();
@@ -135,7 +209,7 @@ test('tookenclub: ошибка /usage не скрывает баланс', async
 });
 
 test('tookenclub: getUsage и getModels — 401', async () => {
-  const mock = await startTookenUpstream({ routes: ROUTES });
+  const mock = await startTookenUpstream({ routes: routes() });
   try {
     const p = createTookenClubProvider({ url: mock.url });
     for (const call of [p.getUsage(''), p.getModels('')]) {
@@ -150,10 +224,10 @@ test('tookenclub: getUsage и getModels — 401', async () => {
 });
 
 test('tookenclub: getModels нормализует каталог и цены', async () => {
-  const mock = await startTookenUpstream({ routes: ROUTES });
+  const mock = await startTookenUpstream({ routes: routes() });
   try {
     const p = createTookenClubProvider({ url: mock.url });
-    const r = await p.getModels('sk-1');
+    const r = await p.getModels('tc_live_1');
     assert.equal(r.status, 200);
     assert.deepEqual(r.data.data, [
       {
@@ -188,15 +262,15 @@ test('tookenclub: getModels нормализует каталог и цены', 
 
 test('tookenclub: сеть недоступна → 502 provider_error', async () => {
   const p = createTookenClubProvider({ url: 'http://127.0.0.1:1' });
-  const r = await p.getUsage('sk-1');
+  const r = await p.getUsage('tc_live_1');
   assert.equal(r.status, 502);
   assert.equal(r.data.error, 'provider_error');
 });
 
 test('tookenclub: usage/models через сервер, hasTookenclubKey в /api/config', async () => {
-  const mock = await startTookenUpstream({ routes: ROUTES });
+  const mock = await startTookenUpstream({ routes: routes() });
   const store = await createStore({ memory: true });
-  await store.set('tookenclubKey', 'sk-store');
+  await store.set('tookenclubKey', 'tc_live_store');
   const panel = await startPanel({
     providers: [createTookenClubProvider({ url: mock.url })],
     store,
@@ -209,49 +283,14 @@ test('tookenclub: usage/models через сервер, hasTookenclubKey в /api
       ['tookenclub']
     );
     const usage = await (await fetch(panel.base + '/api/providers/tookenclub/usage')).json();
-    assert.equal(usage.wallet.balance_tokens, 7658716);
-    // Первый запрос фиксирует снимок дня: расхода ещё нет
-    assert.equal(usage.day_balance_tokens, 7658716);
-    assert.equal(usage.today_tokens, 0);
-    assert.equal(usage.usage_today_tokens, 12340);
+    assert.equal(usage.wallet.balance_tokens, 9000000);
+    assert.equal(usage.today_tokens, 3340);
+    assert.equal(usage.day_balance_tokens, undefined);
+    assert.equal(usage.usage_today_tokens, undefined);
+    assert.equal(usage.models_count, undefined);
     const models = await (await fetch(panel.base + '/api/providers/tookenclub/models')).json();
     assert.equal(models.data[0].id, 'deepseek/deepseek-v4.1-flash-1017-uncensored');
-    assert.equal(mock.seen[0].auth, 'Bearer sk-store');
-  } finally {
-    await panel.stop();
-    await mock.close();
-  }
-});
-
-test('tookenclub: расход за сегодня считается по изменению баланса', async () => {
-  const routes = {
-    '/balance': { body: { balance: 1000000 } },
-    '/usage': { body: { today_tokens: 12340 } },
-  };
-  const mock = await startTookenUpstream({ routes });
-  const store = await createStore({ memory: true });
-  await store.set('tookenclubKey', 'sk-store');
-  const panel = await startPanel({
-    providers: [createTookenClubProvider({ url: mock.url })],
-    store,
-    env: { AIPANEL_USAGE_CACHE_MS: '0' },
-  });
-  try {
-    let usage = await (await fetch(panel.base + '/api/providers/tookenclub/usage')).json();
-    assert.equal(usage.today_tokens, 0);
-
-    routes['/balance'].body = { balance: 850000 };
-    usage = await (await fetch(panel.base + '/api/providers/tookenclub/usage')).json();
-    assert.equal(usage.today_tokens, 150000);
-
-    routes['/balance'].body = { balance: 1350000 };
-    usage = await (await fetch(panel.base + '/api/providers/tookenclub/usage')).json();
-    assert.equal(usage.today_tokens, 150000);
-
-    routes['/balance'].body = { balance: 1300000 };
-    usage = await (await fetch(panel.base + '/api/providers/tookenclub/usage')).json();
-    assert.equal(usage.today_tokens, 200000);
-    assert.equal(usage.usage_today_tokens, 12340);
+    assert.equal(mock.seen[0].auth, 'Bearer tc_live_store');
   } finally {
     await panel.stop();
     await mock.close();

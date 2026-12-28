@@ -519,7 +519,7 @@ const loadDeepSeekCard = createWalletCard({
   render: renderDeepSeekCard,
 });
 
-/* ---------- Tooken Club: баланс или каталог моделей на главной ---------- */
+/* ---------- Tooken Club: баланс и расход токенов за сегодня ---------- */
 
 function formatTookenTokens(value) {
   return new Intl.NumberFormat('ru-RU', {
@@ -536,7 +536,7 @@ function renderTookenClubCard(data) {
   const $err = $id('tookenclub-error');
   if ($err) $err.hidden = true;
 
-  // /balance возвращает остаток в токенах, а не денежную сумму
+  // /api/usage/token/ возвращает остаток в токенах, а не денежную сумму
   const wallet = data.wallet || null;
   const rawBalance = wallet ? Number(wallet.balance_tokens) : NaN;
   const hasBalance = Number.isFinite(rawBalance);
@@ -554,15 +554,6 @@ function renderTookenClubCard(data) {
   if (hasToday) {
     const $today = $id('tookenclub-today');
     if ($today) $today.textContent = formatTookenTokens(rawToday);
-  }
-
-  const rawModels = Number(data.models_count);
-  const hasModels = data.models_count != null && Number.isFinite(rawModels);
-  const $modelsStat = $id('tookenclub-models-stat');
-  if ($modelsStat) $modelsStat.hidden = !hasModels;
-  if (hasModels) {
-    const $models = $id('tookenclub-models');
-    if ($models) $models.textContent = String(rawModels);
   }
 }
 

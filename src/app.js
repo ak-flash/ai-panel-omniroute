@@ -37,7 +37,6 @@ const {
   createAgentRouterTracker,
   AGENTROUTER_DAY_BALANCE_KEY,
   DEEPSEEK_DAY_BALANCE_KEY,
-  TOOKENCLUB_DAY_BALANCE_KEY,
 } = require('./agentrouter-tracker');
 const { createAntigravityService } = require('./antigravity-service');
 const { PROVIDER_STORE_KEYS, PROVIDER_STORE_USER_FIELDS } = require('./provider-store-fields');
@@ -162,21 +161,6 @@ function createApp({
     balanceKey: DEEPSEEK_DAY_BALANCE_KEY,
     logger: appLog,
   });
-  const tookenclubTracker = createAgentRouterTracker({
-    getStore,
-    getCredential: async () => (await getStore()).accounts.getActiveCredential('tookenclub'),
-    provider: providers.find(p => p.id === 'tookenclub'),
-    storeKey: PROVIDER_STORE_KEYS.tookenclub,
-    userField: PROVIDER_STORE_USER_FIELDS.tookenclub || '',
-    requireUserId: false,
-    balanceKey: TOOKENCLUB_DAY_BALANCE_KEY,
-    balanceOf: data => data && data.wallet && data.wallet.balance_tokens,
-    usedOf: () => null,
-    dayField: 'day_balance_tokens',
-    todayField: 'today_balance_tokens',
-    logger: appLog,
-  });
-
   const router = new Router();
   router.add(['GET', 'HEAD'], '/api/health', ({ res }) =>
     sendJson(res, 200, { ok: true }, { 'cache-control': 'no-store' })
@@ -200,8 +184,7 @@ function createApp({
     }
     const trackerOk =
       (!tracker.enabled || tracker.isRunning()) &&
-      (!deepseekTracker.enabled || deepseekTracker.isRunning()) &&
-      (!tookenclubTracker.enabled || tookenclubTracker.isRunning());
+      (!deepseekTracker.enabled || deepseekTracker.isRunning());
     const ready = Boolean(storeStatus.open && storeStatus.persisted && trackerOk);
     sendJson(
       res,
@@ -228,7 +211,6 @@ function createApp({
     userFields: PROVIDER_STORE_USER_FIELDS,
     recordAgentRouterUsage: tracker.recordUsage,
     recordDeepSeekUsage: deepseekTracker.recordUsage,
-    recordTookenclubUsage: tookenclubTracker.recordUsage,
     usageCacheTtlMs,
     modelsCacheTtlMs,
     logger: appLog,
@@ -317,13 +299,9 @@ function createApp({
 
   // ---------- Lifecycle: трекер, снимок, graceful close ----------
   server.startDailyAgentRouterTracker = () =>
-    Promise.all([tracker.start(), deepseekTracker.start(), tookenclubTracker.start()]);
+    Promise.all([tracker.start(), deepseekTracker.start()]);
   server.snapshotAgentRouterDayBalance = () =>
-    Promise.all([
-      tracker.snapshotDayBalance(),
-      deepseekTracker.snapshotDayBalance(),
-      tookenclubTracker.snapshotDayBalance(),
-    ]);
+    Promise.all([tracker.snapshotDayBalance(), deepseekTracker.snapshotDayBalance()]);
   server.invalidateProviderCache = providerRoutes.invalidateCache;
   server.providerCacheStats = providerRoutes.stats;
 
@@ -343,7 +321,6 @@ function createApp({
   server.close = callback => {
     tracker.stop();
     deepseekTracker.stop();
-    tookenclubTracker.stop();
     originalClose(closeErr => {
       const serverErr = closeErr && closeErr.code !== 'ERR_SERVER_NOT_RUNNING' ? closeErr : null;
       closeStore().then(

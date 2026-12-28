@@ -1,7 +1,7 @@
 'use strict';
 
 // ============================================================
-// Tooken Club — OpenAI-совместимый gateway.
+// Tooken Club — OpenAI-совместимый gateway (new-api).
 //
 // Base URL: https://tooken.club/v1
 //   GET  /models              — каталог моделей
@@ -11,13 +11,16 @@
 //   POST /images/generations  — генерация изображений
 //   POST /images/edits        — редактирование изображений
 //
-// Баланс: GET /balance, расход за сегодня: GET /usage (форматы
-// ответов провайдер не документирует, поэтому поля разбираются
-// терпимо). Если баланс недоступен, ключ проверяется каталогом
-// моделей — карточка на главной показывает число моделей вместо
-// остатка.
+// Баланс и расход за сегодня (ключ, Authorization: Bearer <ключ>):
+//   GET /api/usage/token/ — остаток квоты ключа и (если разрешено)
+//                           user_quota аккаунта;
+//   GET /api/log/token    — последние записи журнала ключа: расход
+//                           токенов за текущие сутки UTC считается как
+//                           prompt_tokens + completion_tokens у записей
+//                           consume (type = 2).
 //
-// Авторизация: Authorization: Bearer <ключ>.
+// Эндпоинты /api/... живут в корне сайта, а не под /v1, поэтому
+// запросы к ним идут с base override.
 // ============================================================
 
 const { createProviderClient, bearerAuth } = require('../src/provider-client');
@@ -29,6 +32,7 @@ const descriptor = /** @type {import('../src/provider-descriptors').ProviderDesc
 const DEFAULT_NAME = descriptor.name;
 const DEFAULT_URL = 'https://tooken.club/v1';
 const REQUEST_TIMEOUT_MS = 20000;
+const LOG_TYPE_CONSUME = 2;
 
 const UNAUTHORIZED = {
   error: 'unauthorized',
@@ -55,28 +59,48 @@ function toNumber(value) {
   return Number.isFinite(n) ? n : null;
 }
 
-/** Остаток токенов из ответа /balance в разных вариантах вложенности. */
+/** Объект из-под обёртки new-api { data: {...} }. */
+function unwrapData(data) {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return {};
+  if (data.data && typeof data.data === 'object' && !Array.isArray(data.data)) return data.data;
+  return data;
+}
+
+/**
+ * Остаток токенов из ответа /api/usage/token/.
+ * Предпочитает user_quota аккаунта, если он вернулся, иначе берёт
+ * остаток самого ключа (total_available). Для безлимитного ключа
+ * доступен только баланс аккаунта.
+ */
 function parseBalance(data) {
-  const root =
-    data &&
-    typeof data === 'object' &&
-    data.data &&
-    typeof data.data === 'object' &&
-    !Array.isArray(data.data)
-      ? data.data
-      : data && typeof data === 'object'
-        ? data
-        : {};
-  return toNumber(
-    root.balance ??
-      root.tokens ??
-      root.token_balance ??
-      root.available ??
-      root.remaining ??
-      root.amount ??
-      root.credits ??
-      root.total_balance
-  );
+  const root = unwrapData(data);
+  const userQuota =
+    root.user_quota && typeof root.user_quota === 'object' && !Array.isArray(root.user_quota)
+      ? root.user_quota
+      : null;
+  const accountAvailable = userQuota ? toNumber(userQuota.total_available) : null;
+  if (root.unlimited_quota === true) return accountAvailable;
+
+  const available =
+    accountAvailable ??
+    toNumber(
+      root.total_available ??
+        root.remain_quota ??
+        root.balance ??
+        root.tokens ??
+        root.token_balance ??
+        root.remaining ??
+        root.available ??
+        root.amount ??
+        root.credits ??
+        root.total_balance
+    );
+  if (available != null) return available;
+
+  const granted = toNumber(root.total_granted);
+  const used = toNumber(root.total_used);
+  if (granted != null && used != null) return Math.max(0, granted - used);
+  return null;
 }
 
 /** День из строки YYYY-MM-DD или timestamp, приведённый к UTC. */
@@ -97,95 +121,45 @@ function utcDay(value) {
   return new Date(ms).toISOString().slice(0, 10);
 }
 
-/** Складывает известные числовые поля одной записи usage. */
-function tokensInRow(row, keys) {
-  let total = 0;
-  let found = false;
-  for (const key of keys) {
-    const value = toNumber(row[key]);
-    if (value != null) {
-      total += value;
-      found = true;
+/** Массив записей журнала из ответа /api/log/token. */
+function logRows(data) {
+  if (Array.isArray(data)) return data;
+  if (!data || typeof data !== 'object') return null;
+  if (Array.isArray(data.data)) return data.data;
+  if (data.data && typeof data.data === 'object') {
+    for (const key of ['items', 'rows', 'records']) {
+      if (Array.isArray(data.data[key])) return data.data[key];
     }
   }
-  return found ? total : null;
+  return null;
 }
 
 /**
- * Извлекает суммарный расход токенов за сегодня из ответа /usage.
- * Поддерживает как уже агрегированное число, так и список записей
- * по времени/моделям; записи других дней не учитываются.
+ * Суммарный расход токенов за сегодня из журнала /api/log/token.
+ * Считаются только consume-записи (type = 2) за текущие сутки UTC;
+ * топологии/ошибки и записи других дней пропускаются.
  */
-function parseTodayUsage(data, today = utcDay(new Date())) {
-  const containers = [
-    data,
-    data && data.data,
-    data && data.usage,
-    data && data.today,
-    data && data.current_day,
-  ];
-  const aggregateKeys = [
-    'today_tokens',
-    'tokens_today',
-    'today_usage_tokens',
-    'tokens_used_today',
-    'used_tokens_today',
-    'tokens_used',
-    'used_tokens',
-    'total_tokens',
-  ];
-  for (const container of containers) {
-    if (!container || typeof container !== 'object' || Array.isArray(container)) continue;
-    const value = tokensInRow(container, aggregateKeys);
-    if (value != null) return value;
-    for (const parent of ['today', 'current_day']) {
-      if (container[parent] && typeof container[parent] === 'object') {
-        const nested = tokensInRow(container[parent], aggregateKeys);
-        if (nested != null) return nested;
-      }
-    }
-  }
+function parseTodayTokenUsage(data, today = utcDay(new Date())) {
+  const rows = logRows(data);
+  if (!rows) return null;
 
-  let rows = [];
-  for (const container of containers) {
-    if (Array.isArray(container)) {
-      rows = container;
-      break;
-    }
-    if (!container || typeof container !== 'object') continue;
-    for (const key of ['usage', 'data', 'items', 'rows', 'records', 'history', 'daily']) {
-      if (Array.isArray(container[key])) {
-        rows = container[key];
-        break;
-      }
-    }
-    if (rows.length) break;
-  }
-
-  const dayKeys = ['date', 'day', 'created_at', 'timestamp', 'time', 'period_start', 'start_time'];
-  const tokenKeys = [
-    'total_tokens',
-    'tokens_used',
-    'used_tokens',
-    'tokens',
-    'input_tokens',
-    'prompt_tokens',
-    'output_tokens',
-    'completion_tokens',
-  ];
   let total = 0;
-  let found = false;
   for (const row of rows) {
     if (!row || typeof row !== 'object') continue;
-    const hasDay = dayKeys.some(key => utcDay(row[key]) === today);
-    if (!hasDay) continue;
-    const value = tokensInRow(row, tokenKeys);
-    if (value != null) {
-      total += value;
-      found = true;
+    if (row.type != null && Number(row.type) !== LOG_TYPE_CONSUME) continue;
+    const day = utcDay(row.created_at ?? row.createdAt ?? row.timestamp ?? row.time);
+    if (day !== today) continue;
+
+    const prompt = toNumber(row.prompt_tokens);
+    const completion = toNumber(row.completion_tokens);
+    if (prompt != null || completion != null) {
+      total += Math.max(0, prompt || 0) + Math.max(0, completion || 0);
+      continue;
     }
+    const fallback = toNumber(row.total_tokens ?? row.tokens);
+    if (fallback != null) total += Math.max(0, fallback);
   }
-  return found ? total : null;
+  return total;
 }
 
 function createTookenClubProvider(config = {}) {
@@ -207,56 +181,46 @@ function createTookenClubProvider(config = {}) {
   const buildHeaders = key => bearerAuth().buildHeaders({ key });
   const apiGet = (pathname, key = '') =>
     client.get(pathname, { credential: { key: key || apiKey } });
+  // /api/... находится в корне сайта: отбрасываем /v1 у базового URL
+  const apiRoot = client.upstream.replace(/\/v1\/?$/, '');
+  const apiRootGet = (pathname, key = '') =>
+    client.get(pathname, {
+      base: apiRoot,
+      credential: { key: key || apiKey },
+    });
 
   async function getUsage(key = '') {
-    const balanceResult = await apiGet('/balance', key);
-    if (balanceResult.status === 401) return { status: 401, data: { ...UNAUTHORIZED } };
-    let balance = null;
-    if (balanceResult.status === 200) balance = parseBalance(balanceResult.data);
-
-    // Баланс и расход независимы: ошибка /usage не скрывает баланс.
-    // Если баланса нет, /models дополнительно подтверждает ключ.
-    const needModels = balance == null;
-    const [usageResult, modelsResult] = await Promise.all([
-      apiGet('/usage', key),
-      needModels ? apiGet('/models', key) : Promise.resolve(null),
+    const [usageResult, logResult] = await Promise.all([
+      apiRootGet('/api/usage/token/', key),
+      apiRootGet('/api/log/token', key),
     ]);
-    if (usageResult.status === 401 || (modelsResult && modelsResult.status === 401)) {
+    if (usageResult.status === 401 || logResult.status === 401) {
       return { status: 401, data: { ...UNAUTHORIZED } };
     }
-    const todayTokens = usageResult.status === 200 ? parseTodayUsage(usageResult.data) : null;
+    if (usageResult.status !== 200) return usageResult;
 
-    if (balance != null) {
+    const balance = parseBalance(usageResult.data);
+    if (balance == null) {
       return {
-        status: 200,
+        status: 502,
         data: {
-          plan: 'токены',
-          wallet: { balance_tokens: balance },
-          today_tokens: todayTokens,
-          windows: [],
+          error: 'bad_response',
+          message: 'В ответе /api/usage/token/ нет данных о балансе',
         },
       };
     }
 
-    // Формат /balance неизвестен или эндпоинт недоступен — показываем
-    // число доступных моделей, но сохраняем расход за сегодня.
-    if (modelsResult && modelsResult.status === 200) {
-      return {
-        status: 200,
-        data: {
-          plan: null,
-          windows: [],
-          today_tokens: todayTokens,
-          models_count: rowsFrom(modelsResult.data).filter(
-            model => model && typeof model.id === 'string' && model.id
-          ).length,
-        },
-      };
-    }
-    if (usageResult.status === 200 && todayTokens != null) {
-      return { status: 200, data: { plan: 'токены', today_tokens: todayTokens, windows: [] } };
-    }
-    return balanceResult.status !== 200 ? balanceResult : usageResult;
+    // Журнал может быть недоступен отдельно: баланс всё равно показываем.
+    const todayTokens = logResult.status === 200 ? parseTodayTokenUsage(logResult.data) : null;
+    return {
+      status: 200,
+      data: {
+        plan: 'токены',
+        wallet: { balance_tokens: balance },
+        today_tokens: todayTokens,
+        windows: [],
+      },
+    };
   }
 
   async function getModels(key = '') {
