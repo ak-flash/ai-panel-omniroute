@@ -124,7 +124,7 @@ const DESCRIPTORS = {
     credentials: [{ field: 'api_key', storeKey: 'tookenclubKey' }],
     apiKeyHeader: true,
     authScheme: 'authorization',
-    capabilities: { windows: false, models: true, balance: true },
+    capabilities: { windows: false, models: true, balance: false },
   },
 
   // Служебные провайдеры: у них нет публичного API-адаптера, но есть
