@@ -67,19 +67,25 @@ function unwrapData(data) {
 }
 
 /**
- * Остаток токенов из ответа /api/usage/token/.
- * Предпочитает user_quota аккаунта, если он вернулся, иначе берёт
- * остаток самого ключа (total_available). Для безлимитного ключа
- * доступен только баланс аккаунта.
+ * Разбирает ответ /api/usage/token/.
+ * Возвращает { balance, unlimited }:
+ *   balance   — остаток в токенах (число) или null;
+ *   unlimited — ключ без лимита (остаток ключа не определён).
+ *
+ * Для безлимитного ключа остаток ключа (total_available) смысла не имеет:
+ * реальный баланс — это квота аккаунта (user_quota), и она приходит только
+ * если на ключе включено «Allow querying user quota». Если её нет, баланс
+ * неизвестен, но это не ошибка — карточка покажет «∞».
  */
-function parseBalance(data) {
+function parseTokenUsage(data) {
   const root = unwrapData(data);
   const userQuota =
     root.user_quota && typeof root.user_quota === 'object' && !Array.isArray(root.user_quota)
       ? root.user_quota
       : null;
   const accountAvailable = userQuota ? toNumber(userQuota.total_available) : null;
-  if (root.unlimited_quota === true) return accountAvailable;
+  const unlimited = root.unlimited_quota === true;
+  if (unlimited) return { balance: accountAvailable, unlimited: true };
 
   const available =
     accountAvailable ??
@@ -95,12 +101,14 @@ function parseBalance(data) {
         root.credits ??
         root.total_balance
     );
-  if (available != null) return available;
+  if (available != null) return { balance: available, unlimited: false };
 
   const granted = toNumber(root.total_granted);
   const used = toNumber(root.total_used);
-  if (granted != null && used != null) return Math.max(0, granted - used);
-  return null;
+  if (granted != null && used != null) {
+    return { balance: Math.max(0, granted - used), unlimited: false };
+  }
+  return { balance: null, unlimited: false };
 }
 
 /** День из строки YYYY-MM-DD или timestamp, приведённый к UTC. */
@@ -199,8 +207,8 @@ function createTookenClubProvider(config = {}) {
     }
     if (usageResult.status !== 200) return usageResult;
 
-    const balance = parseBalance(usageResult.data);
-    if (balance == null) {
+    const { balance, unlimited } = parseTokenUsage(usageResult.data);
+    if (balance == null && !unlimited) {
       return {
         status: 502,
         data: {
@@ -216,7 +224,9 @@ function createTookenClubProvider(config = {}) {
       status: 200,
       data: {
         plan: 'токены',
-        wallet: { balance_tokens: balance },
+        wallet: unlimited
+          ? { balance_tokens: balance, unlimited: true }
+          : { balance_tokens: balance },
         today_tokens: todayTokens,
         windows: [],
       },

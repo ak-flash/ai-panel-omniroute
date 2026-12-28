@@ -536,15 +536,19 @@ function renderTookenClubCard(data) {
   const $err = $id('tookenclub-error');
   if ($err) $err.hidden = true;
 
-  // /api/usage/token/ возвращает остаток в токенах, а не денежную сумму
+  // /api/usage/token/ возвращает остаток в токенах, а не денежную сумму.
+  // У безлимитного ключа остатка ключа нет: показываем баланс аккаунта,
+  // если он пришёл, иначе «∞».
   const wallet = data.wallet || null;
-  const rawBalance = wallet ? Number(wallet.balance_tokens) : NaN;
+  const unlimited = Boolean(wallet && wallet.unlimited);
+  const rawBalance = wallet && wallet.balance_tokens != null ? Number(wallet.balance_tokens) : NaN;
   const hasBalance = Number.isFinite(rawBalance);
+  const showBalance = hasBalance || unlimited;
   const $balanceStat = $id('tookenclub-balance-stat');
-  if ($balanceStat) $balanceStat.hidden = !hasBalance;
-  if (hasBalance) {
+  if ($balanceStat) $balanceStat.hidden = !showBalance;
+  if (showBalance) {
     const $balance = $id('tookenclub-balance');
-    if ($balance) $balance.textContent = formatTookenTokens(rawBalance);
+    if ($balance) $balance.textContent = hasBalance ? formatTookenTokens(rawBalance) : '∞';
   }
 
   const rawToday = Number(data.today_tokens);

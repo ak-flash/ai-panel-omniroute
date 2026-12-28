@@ -69,6 +69,24 @@ test.describe('Главная: карточка Tooken Club', () => {
     await expect(page.locator('#tookenclub-error')).toBeHidden();
   });
 
+  test('показывает «∞» для безлимитного ключа без баланса аккаунта', async ({ page }) => {
+    await mockDashboard(page, {
+      usage: {
+        plan: 'токены',
+        wallet: { balance_tokens: null, unlimited: true },
+        today_tokens: 12340,
+        windows: [],
+      },
+    });
+    await page.goto('/');
+    await waitForBoot(page);
+
+    await expect(page.locator('#tookenclub-card')).toBeVisible();
+    await expect(page.locator('#tookenclub-balance')).toHaveText('∞');
+    await expect(page.locator('#tookenclub-today')).toHaveText('12,34 тыс.');
+    await expect(page.locator('#tookenclub-error')).toBeHidden();
+  });
+
   test('скрывает нулевой и неизвестный расход за сегодня', async ({ page }) => {
     for (const today of [0, null]) {
       await page.unroute('**/api/providers/tookenclub/usage');

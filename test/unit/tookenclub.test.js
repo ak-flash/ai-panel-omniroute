@@ -173,6 +173,64 @@ test('tookenclub: getUsage считает только consume-записи за
   }
 });
 
+test('tookenclub: безлимитный ключ без user_quota не ошибка — баланс «∞»', async () => {
+  const usage = {
+    code: true,
+    message: 'ok',
+    data: {
+      object: 'token_usage',
+      name: 'unlimited key',
+      total_granted: 2341284,
+      total_used: 2341284,
+      total_available: 0,
+      unlimited_quota: true,
+      expires_at: 0,
+    },
+  };
+  const mock = await startTookenUpstream({
+    routes: routes({ '/api/usage/token/': { body: usage } }),
+  });
+  try {
+    const p = createTookenClubProvider({ url: mock.url });
+    const r = await p.getUsage('tc_live_1');
+    assert.equal(r.status, 200);
+    assert.equal(r.data.wallet.unlimited, true);
+    assert.equal(r.data.wallet.balance_tokens, null);
+    assert.equal(r.data.today_tokens, 3340);
+  } finally {
+    await mock.close();
+  }
+});
+
+test('tookenclub: безлимитный ключ с user_quota показывает баланс аккаунта', async () => {
+  const usage = {
+    code: true,
+    message: 'ok',
+    data: {
+      object: 'token_usage',
+      name: 'unlimited key',
+      total_granted: 2341284,
+      total_used: 2341284,
+      total_available: 0,
+      unlimited_quota: true,
+      expires_at: 0,
+      user_quota: { total_available: 5000000, total_used: 1000000 },
+    },
+  };
+  const mock = await startTookenUpstream({
+    routes: routes({ '/api/usage/token/': { body: usage } }),
+  });
+  try {
+    const p = createTookenClubProvider({ url: mock.url });
+    const r = await p.getUsage('tc_live_1');
+    assert.equal(r.status, 200);
+    assert.equal(r.data.wallet.unlimited, true);
+    assert.equal(r.data.wallet.balance_tokens, 5000000);
+  } finally {
+    await mock.close();
+  }
+});
+
 test('tookenclub: getUsage без баланса возвращает bad_response, а не модели', async () => {
   const mock = await startTookenUpstream({
     routes: routes({ '/api/usage/token/': { body: { code: true, data: { name: 'key' } } } }),
