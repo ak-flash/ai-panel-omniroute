@@ -131,24 +131,26 @@ function createSeloraProvider(config = {}) {
   };
 
   /**
-   * Окно расхода Selora → формат панели. Для короткой сессии секунды
-   * до сброса берутся из ближайшего восстановления quota
-   * creditPeriods[].recovery (как в кабинете Selora), затем из resetsAt
-   * и только потом из resetsInMs. Для недели recovery не подходит:
-   * API нередко отдаёт там общий ближайший момент (например, снятие
-   * hold по 5-часовому лимиту), поэтому неделя всегда считает сброс
-   * от своего resetsAt (полного восстановления окна). Длина окна —
-   * из windowHours, если он есть (реально: 5 ч и 168 ч).
+   * Окно расхода Selora → формат панели. Секунды до сброса берутся
+   * из ближайшего восстановления quota creditPeriods[].recovery (как в
+   * кабинете Selora), затем из resetsAt и только потом из resetsInMs.
+   * Если API отдал общий recovery для нескольких периодов (например,
+   * снятие hold по 5-часовому лимиту), неделя его игнорирует и берёт
+   * свой resetsAt — иначе показывает чужой сброс. Длина окна — из
+   * windowHours, если он есть (реально: 5 ч и 168 ч).
    */
-  function normalizeWindow(raw, kind, windowSec, period) {
+  function normalizeWindow(raw, kind, windowSec, period, sharedRecovery) {
     const spent = pick(raw, ['usedCredits', 'used_credits', 'usedUsd', 'used_usd']);
     const cap = pick(raw, ['limitCredits', 'limit_credits', 'limitUsd', 'limit_usd']);
     const tokens = amountOf(
       pick(raw, ['tokensUsed', 'tokens_used', 'totalTokens', 'total_tokens'])
     );
     let resetsInSec = 0;
-    // recovery относится к короткому окну; для недели — только resetsAt
-    const recoveryRaw = kind === 'short' ? pick(period || {}, ['recovery', 'retry']) : null;
+    let recoveryRaw = pick(period || {}, ['recovery', 'retry']);
+    // Общий recovery (совпал с коротким окном) неделе не подходит
+    if (kind === 'long' && sharedRecovery && parseTimeMs(recoveryRaw) === sharedRecovery) {
+      recoveryRaw = null;
+    }
     const at = parseTimeMs(recoveryRaw ?? pick(raw, ['resetsAt', 'resets_at']));
     if (Number.isFinite(at)) {
       resetsInSec = Math.max(0, Math.floor((at - Date.now()) / 1000));
@@ -251,21 +253,26 @@ function createSeloraProvider(config = {}) {
       weekRaw = uw.week || balBody.weekly_window || null;
     }
 
-    // Период creditPeriods для короткой сессии ищем по длине окна в часах:
-    // он даёт ближайшее восстановление (recovery). Неделя использует свой
-    // resetsAt — recovery у API бывает общим для всех периодов.
+    // Период creditPeriods для окна ищем по длине окна в часах: он даёт
+    // ближайшее восстановление (recovery). Если recovery одинаковый у
+    // короткого и недельного периодов — это общий момент (например, hold),
+    // и неделя по нему сброс не считает.
     const periodFor = raw => {
       const hours = toNum(pick(raw, ['windowHours', 'window_hours']));
       if (!(hours > 0)) return null;
       return creditPeriods.find(p => p && toNum(p.hours) === hours) || null;
     };
+    const sessionPeriod = sessionRaw ? periodFor(sessionRaw) : null;
+    const weekPeriod = weekRaw ? periodFor(weekRaw) : null;
+    const sessionRecovery = parseTimeMs(pick(sessionPeriod || {}, ['recovery', 'retry']));
+    const sharedRecovery = Number.isFinite(sessionRecovery) ? sessionRecovery : null;
 
     const windows = [];
     if (sessionRaw) {
-      windows.push(normalizeWindow(sessionRaw, 'short', SHORT_WINDOW_SEC, periodFor(sessionRaw)));
+      windows.push(normalizeWindow(sessionRaw, 'short', SHORT_WINDOW_SEC, sessionPeriod));
     }
     if (weekRaw) {
-      windows.push(normalizeWindow(weekRaw, 'long', LONG_WINDOW_SEC));
+      windows.push(normalizeWindow(weekRaw, 'long', LONG_WINDOW_SEC, weekPeriod, sharedRecovery));
     }
 
     return {

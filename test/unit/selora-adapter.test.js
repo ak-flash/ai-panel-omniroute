@@ -272,13 +272,13 @@ test('реальная форма ответа Selora: баланс в USD, кр
             {
               id: 'lunar',
               hours: 168,
-              recovery: new Date(Date.now() + (2 * 3600 + 22 * 60) * 1000).toISOString(),
+              recovery: new Date(Date.now() + 4 * 24 * 3600 * 1000).toISOString(),
               full_at: new Date(Date.now() + 6 * 24 * 3600 * 1000).toISOString(),
             },
             {
               id: 'lunar',
               hours: 720,
-              recovery: new Date(Date.now() + (2 * 3600 + 22 * 60) * 1000).toISOString(),
+              recovery: new Date(Date.now() + 20 * 24 * 3600 * 1000).toISOString(),
               full_at: new Date(Date.now() + 25 * 24 * 3600 * 1000).toISOString(),
             },
           ],
@@ -341,11 +341,59 @@ test('реальная форма ответа Selora: баланс в USD, кр
     assert.equal(long.currency, 'USD');
     assert.equal(long.cap_usd, 9.24);
     assert.equal(long.window_sec, 168 * 3600);
-    // Неделя не должна брать общий recovery от 5-часового лимита —
-    // только свой полный сброс resetsAt/full_at (6 дней)
-    const expectedLongReset = 6 * 24 * 3600;
+    // Неделя берёт свой recovery (4 дня, как в кабинете), а не полный
+    // сброс resetsAt/full_at (6 дней) и не recovery короткого окна
+    const expectedLongReset = 4 * 24 * 3600;
     assert.ok(
       long.resets_in_sec >= expectedLongReset - 10 && long.resets_in_sec <= expectedLongReset,
+      'resets_in_sec: ' + long.resets_in_sec
+    );
+  } finally {
+    await mock.close();
+  }
+});
+
+test('общий recovery для всех периодов не подменяет сброс недельного окна', async () => {
+  const sharedRecovery = new Date(Date.now() + (2 * 3600 + 22 * 60) * 1000).toISOString();
+  const weekFullReset = new Date(Date.now() + 6 * 24 * 3600 * 1000).toISOString();
+  const mock = await startSeloraUpstream({
+    routes: {
+      '/v1/me/windows': {
+        body: {
+          // API отдал одинаковый recovery всем периодам (например, снятие hold):
+          // для недели это не её сброс, нужно брать resetsAt
+          creditPeriods: [
+            { id: 'lunar', hours: 5, recovery: sharedRecovery, full_at: sharedRecovery },
+            { id: 'lunar', hours: 168, recovery: sharedRecovery, full_at: weekFullReset },
+          ],
+          session: {
+            usedUsd: 1,
+            limitUsd: 5,
+            resetsAt: sharedRecovery,
+            resetsInMs: 2 * 3600 * 1000,
+            windowHours: 5,
+          },
+          week: {
+            usedUsd: 6,
+            limitUsd: 11.5,
+            resetsAt: weekFullReset,
+            resetsInMs: 6 * 24 * 3600 * 1000,
+            windowHours: 168,
+          },
+        },
+      },
+    },
+  });
+  try {
+    const provider = createSeloraProvider({ url: mock.url, apiKey: CONFIG_KEY });
+    const { status, data } = await provider.getUsage();
+    assert.equal(status, 200);
+    const [short, long] = data.windows;
+    const expectedShort = 2 * 3600 + 22 * 60;
+    assert.ok(short.resets_in_sec >= expectedShort - 10 && short.resets_in_sec <= expectedShort);
+    const expectedLong = 6 * 24 * 3600;
+    assert.ok(
+      long.resets_in_sec >= expectedLong - 10 && long.resets_in_sec <= expectedLong,
       'resets_in_sec: ' + long.resets_in_sec
     );
   } finally {
