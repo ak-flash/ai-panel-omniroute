@@ -519,6 +519,66 @@ const loadDeepSeekCard = createWalletCard({
   render: renderDeepSeekCard,
 });
 
+/* ---------- Tooken Club: баланс аккаунта и расход за сегодня ---------- */
+
+/** Компактное число токенов: 12 340 → «12,34 тыс.» */
+function formatTookenTokens(value) {
+  return new Intl.NumberFormat('ru-RU', {
+    notation: 'compact',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(value);
+}
+
+function renderTookenClubCard(data) {
+  const $card = $id('tookenclub-card');
+  if (!$card) return;
+  $card.hidden = false;
+  const $err = $id('tookenclub-error');
+  if ($err) $err.hidden = true;
+
+  // Баланс аккаунта приходит деньгами (GET /v1/balance?currency=USD).
+  // Если доступ к балансу у ключа выключен, показываем квоту ключа.
+  const wallet = data.wallet || {};
+  const money = Number(wallet.balance_usd);
+  const hasMoney = wallet.balance_usd != null && Number.isFinite(money);
+  const rawTokens = wallet.balance_tokens != null ? Number(wallet.balance_tokens) : NaN;
+  const hasTokens = Number.isFinite(rawTokens);
+  const unlimited = Boolean(wallet.unlimited);
+  const $balanceStat = $id('tookenclub-balance-stat');
+  if ($balanceStat) $balanceStat.hidden = !(hasMoney || hasTokens || unlimited);
+  const $balance = $id('tookenclub-balance');
+  if ($balance) {
+    $balance.textContent = hasMoney
+      ? fmtUsd(money)
+      : hasTokens
+        ? formatTookenTokens(rawTokens)
+        : unlimited
+          ? '∞'
+          : '—';
+  }
+
+  const rawToday = Number(data.today_tokens);
+  const hasToday = data.today_tokens != null && Number.isFinite(rawToday) && rawToday > 0;
+  const $todayStat = $id('tookenclub-today-stat');
+  if ($todayStat) $todayStat.hidden = !hasToday;
+  if (hasToday) {
+    const $today = $id('tookenclub-today');
+    if ($today) $today.textContent = formatTookenTokens(rawToday);
+  }
+}
+
+const loadTookenClubCard = createWalletCard({
+  id: 'tookenclub',
+  name: 'Tooken Club',
+  cardId: 'tookenclub-card',
+  errorPrefix: 'Не удалось получить данные Tooken Club',
+  errorId: 'tookenclub-error',
+  hasKey: () => hasProviderKey('tookenclub'),
+  isActive: () => isActiveProvider('tookenclub'),
+  render: renderTookenClubCard,
+});
+
 /* ---------- Selora: карточка баланса, подписки и окон на главной ---------- */
 
 /** Дата окончания подписки полностью: «27 декабря 2027 г.» */
@@ -813,6 +873,7 @@ export async function init() {
     loadAgentRouterCard();
     loadOpenRouterCard();
     loadDeepSeekCard();
+    loadTookenClubCard();
     loadSeloraCard();
     loadExperientialCard();
     loadTokenHarborCard();
@@ -835,6 +896,7 @@ export async function init() {
   loadAgentRouterCard();
   loadOpenRouterCard();
   loadDeepSeekCard();
+  loadTookenClubCard();
   loadSeloraCard();
   loadExperientialCard();
   loadTokenHarborCard();
@@ -848,6 +910,7 @@ function refreshAll() {
   loadAgentRouterCard();
   loadOpenRouterCard();
   loadDeepSeekCard();
+  loadTookenClubCard();
   loadSeloraCard();
   loadExperientialCard();
   loadTokenHarborCard();

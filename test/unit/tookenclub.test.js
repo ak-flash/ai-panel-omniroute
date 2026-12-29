@@ -68,6 +68,13 @@ const USAGE_TOKEN = {
   },
 };
 
+const MONEY_BALANCE = {
+  object: 'balance',
+  balance: 4.30997,
+  currency: 'USD',
+  usd_to_rub: 81.904,
+};
+
 function logResponse() {
   const now = Math.floor(Date.now() / 1000);
   return {
@@ -102,6 +109,7 @@ function routes(overrides = {}) {
   return {
     '/api/usage/token/': { body: USAGE_TOKEN },
     '/api/log/token': { body: logResponse() },
+    '/balance?currency=USD': { body: MONEY_BALANCE },
     '/models': { body: MODELS },
     ...overrides,
   };
@@ -118,7 +126,11 @@ test('tookenclub: getUsage читает /api/usage/token/ и /api/log/token', as
     assert.equal(r.data.plan, 'токены');
     assert.equal(r.data.today_tokens, 3340);
     assert.deepEqual(r.data.windows, []);
-    assert.deepEqual(mock.seen.map(s => s.url).sort(), ['/api/log/token', '/api/usage/token/']);
+    assert.deepEqual(mock.seen.map(s => s.url).sort(), [
+      '/api/log/token',
+      '/api/usage/token/',
+      '/balance?currency=USD',
+    ]);
     assert.ok(mock.seen.every(s => s.auth === 'Bearer tc_live_1'));
   } finally {
     await mock.close();
@@ -231,9 +243,67 @@ test('tookenclub: безлимитный ключ с user_quota показыва
   }
 });
 
+test('tookenclub: getUsage добавляет баланс аккаунта в USD из /v1/balance', async () => {
+  const mock = await startTookenUpstream({ routes: routes() });
+  try {
+    const p = createTookenClubProvider({ url: mock.url });
+    const r = await p.getUsage('tc_live_1');
+    assert.equal(r.status, 200);
+    assert.equal(r.data.wallet.balance_usd, 4.30997);
+    assert.equal(r.data.wallet.balance_tokens, 9000000);
+    assert.ok(
+      mock.seen.some(s => s.url === '/balance?currency=USD'),
+      'запрос /v1/balance?currency=USD не отправлен'
+    );
+  } finally {
+    await mock.close();
+  }
+});
+
+test('tookenclub: /v1/balance в рублях конвертируется в USD', async () => {
+  const mock = await startTookenUpstream({
+    routes: routes({
+      '/balance?currency=USD': {
+        body: { object: 'balance', balance: 353.00378288, currency: 'RUB', usd_to_rub: 81.904 },
+      },
+    }),
+  });
+  try {
+    const p = createTookenClubProvider({ url: mock.url });
+    const r = await p.getUsage('tc_live_1');
+    assert.equal(r.status, 200);
+    assert.ok(
+      Math.abs(r.data.wallet.balance_usd - 4.30997) < 1e-6,
+      String(r.data.wallet.balance_usd)
+    );
+  } finally {
+    await mock.close();
+  }
+});
+
+test('tookenclub: ключ без доступа к /v1/balance — карточка работает без money-баланса', async () => {
+  const mock = await startTookenUpstream({
+    routes: routes({
+      '/balance?currency=USD': { code: 403, body: { error: { type: 'insufficient_permission' } } },
+    }),
+  });
+  try {
+    const p = createTookenClubProvider({ url: mock.url });
+    const r = await p.getUsage('tc_live_1');
+    assert.equal(r.status, 200);
+    assert.equal(r.data.wallet.balance_usd, undefined);
+    assert.equal(r.data.wallet.balance_tokens, 9000000);
+  } finally {
+    await mock.close();
+  }
+});
+
 test('tookenclub: getUsage без баланса возвращает bad_response, а не модели', async () => {
   const mock = await startTookenUpstream({
-    routes: routes({ '/api/usage/token/': { body: { code: true, data: { name: 'key' } } } }),
+    routes: routes({
+      '/api/usage/token/': { body: { code: true, data: { name: 'key' } } },
+      '/balance?currency=USD': { body: {} },
+    }),
   });
   try {
     const p = createTookenClubProvider({ url: mock.url });

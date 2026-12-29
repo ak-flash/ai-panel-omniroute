@@ -60,6 +60,12 @@ test('successLine: DeepSeek показывает только баланс', () 
   );
 });
 
+test('successLine: Tooken Club показывает баланс аккаунта в USD', () => {
+  assert.equal(
+    successLine(PROVIDER_KEY_CHECKS.tookenclub, { wallet: { balance_usd: 4.30997 } }),
+    'Tooken Club [[ok]] ключ работает — баланс: $4.31'
+  );
+});
 test('successLine: отсутствие баланса считается нулём', () => {
   assert.equal(
     successLine(PROVIDER_KEY_CHECKS.openrouter, {}),

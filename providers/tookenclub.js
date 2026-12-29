@@ -12,6 +12,8 @@
 //   POST /images/edits        — редактирование изображений
 //
 // Баланс и расход за сегодня (ключ, Authorization: Bearer <ключ>):
+//   GET /v1/balance?currency=USD — баланс аккаунта в USD (включите
+//                           «Просмотр баланса по API» у ключа);
 //   GET /api/usage/token/ — остаток квоты ключа и (если разрешено)
 //                           user_quota аккаунта;
 //   GET /api/log/token    — последние записи журнала ключа: расход
@@ -111,6 +113,24 @@ function parseTokenUsage(data) {
   return { balance: null, unlimited: false };
 }
 
+/**
+ * Баланс аккаунта в деньгах из GET /v1/balance (нужно включить
+ * «Просмотр баланса по API» в настройках ключа).
+ * Возвращает USD-число или null, если ключ не имеет доступа
+ * (403/404) или тело не содержит balance.
+ */
+function parseMoneyBalance(data) {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
+  const currency = String(data.currency || '').toUpperCase();
+  const balance = toNumber(data.balance);
+  if (balance == null) return null;
+  if (currency && currency !== 'USD' && Number.isFinite(Number(data.usd_to_rub))) {
+    const rate = Number(data.usd_to_rub);
+    return rate > 0 ? balance / rate : null;
+  }
+  return balance;
+}
+
 /** День из строки YYYY-MM-DD или timestamp, приведённый к UTC. */
 function utcDay(value) {
   if (value == null || value === '') return null;
@@ -198,17 +218,19 @@ function createTookenClubProvider(config = {}) {
     });
 
   async function getUsage(key = '') {
-    const [usageResult, logResult] = await Promise.all([
+    const [usageResult, logResult, balanceResult] = await Promise.all([
       apiRootGet('/api/usage/token/', key),
       apiRootGet('/api/log/token', key),
+      apiGet('/balance?currency=USD', key),
     ]);
-    if (usageResult.status === 401 || logResult.status === 401) {
+    if (usageResult.status === 401 || logResult.status === 401 || balanceResult.status === 401) {
       return { status: 401, data: { ...UNAUTHORIZED } };
     }
     if (usageResult.status !== 200) return usageResult;
 
     const { balance, unlimited } = parseTokenUsage(usageResult.data);
-    if (balance == null && !unlimited) {
+    const money = parseMoneyBalance(balanceResult.data);
+    if (balance == null && !unlimited && money == null) {
       return {
         status: 502,
         data: {
@@ -220,13 +242,15 @@ function createTookenClubProvider(config = {}) {
 
     // Журнал может быть недоступен отдельно: баланс всё равно показываем.
     const todayTokens = logResult.status === 200 ? parseTodayTokenUsage(logResult.data) : null;
+    const wallet = unlimited
+      ? { balance_tokens: balance, unlimited: true }
+      : { balance_tokens: balance };
+    if (money != null) wallet.balance_usd = money;
     return {
       status: 200,
       data: {
         plan: 'токены',
-        wallet: unlimited
-          ? { balance_tokens: balance, unlimited: true }
-          : { balance_tokens: balance },
+        wallet,
         today_tokens: todayTokens,
         windows: [],
       },

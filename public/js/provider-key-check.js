@@ -108,7 +108,7 @@ export const PROVIDER_KEY_CHECKS = {
     logTag: '[Tooken Club]',
     requestProvider: { id: 'tookenclub', name: 'Tooken Club' },
     usesUserId: false,
-    showsBalance: false,
+    showsBalance: true,
     planPrefix: null,
     hint401: null,
   },

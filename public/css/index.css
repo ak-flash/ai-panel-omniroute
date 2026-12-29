@@ -582,7 +582,8 @@
 /* Баланс и расход за сегодня находятся в одном компактном блоке. */
 #ar-card > .stats-row,
 #or-card > .stats-row,
-#experiential-card > .stats-row {
+#experiential-card > .stats-row,
+#tookenclub-card > .stats-row {
   display: grid;
   grid-template-columns: 1fr;
 }
@@ -798,6 +799,7 @@
 #ar-today,
 #or-used,
 #experiential-used,
+#tookenclub-today,
 #deepseek-today {
   font-size: var(--fs-xs);
 }
