@@ -29,27 +29,38 @@ export function statusText(row) {
 
 /**
  * Сайт провайдера строки лога ('' — если провайдер не найден или у него
- * нет http(s)-адреса). Провайдер ищется по id или имени из /api/config.
+ * нет http(s)-адреса). Провайдер ищется по id или имени из /api/config,
+ * по алиасам OmniRoute (ID гейтвея → имя, см. «Настройки → Сопоставления»)
+ * и без учёта дефисов/подчёркиваний/пробелов: «Tooken-club» = «tookenclub».
  */
-export function providerSiteOf(row, providers) {
+export function providerSiteOf(row, providers, aliases) {
   if (!row || !Array.isArray(providers)) return '';
-  const keys = [row.provider, row.providerDisplay]
-    .map(v =>
-      String(v || '')
-        .trim()
-        .toLowerCase()
-    )
-    .filter(Boolean);
-  for (const key of keys) {
-    const p = providers.find(
-      x =>
-        String(x.id || '').toLowerCase() === key ||
-        String(x.name || '')
-          .trim()
-          .toLowerCase() === key
-    );
-    const site = p && String(p.site || '').trim();
-    if (site && /^https?:\/\//i.test(site)) return site;
+  const norm = v =>
+    String(v || '')
+      .trim()
+      .toLowerCase()
+      .replace(/[-_\s]+/g, '');
+  // id/имя провайдера панели → его сайт
+  const sites = {};
+  for (const p of providers) {
+    const site = String(p.site || '').trim();
+    if (!/^https?:\/\//i.test(site)) continue;
+    for (const k of [p.id, p.name]) {
+      const n = norm(k);
+      if (n && !sites[n]) sites[n] = site;
+    }
+  }
+  const aliasMap = aliases && typeof aliases === 'object' ? aliases : {};
+  for (const raw of [row.provider, row.providerDisplay]) {
+    const key = norm(raw);
+    if (!key) continue;
+    if (sites[key]) return sites[key];
+    // Алиас OmniRoute (ID гейтвея → имя): «openai-compatible-chat-…» → «tooken-club»
+    for (const [omniId, name] of Object.entries(aliasMap)) {
+      if (norm(omniId) !== key && norm(name) !== key) continue;
+      const site = sites[norm(name)];
+      if (site) return site;
+    }
   }
   return '';
 }

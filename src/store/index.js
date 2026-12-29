@@ -60,6 +60,7 @@ const STORE_KEYS = [
   'modelsProvider',
   'agentrouterDayBalance',
   'deepseekDayBalance',
+  'tookenclubDayBalance',
   'agentrouterReleaseHoursUtc',
   'notificationThresholds',
   'comboDisabled',

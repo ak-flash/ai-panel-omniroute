@@ -28,6 +28,31 @@ test('providerSiteOf: сайт по id или имени провайдера, �
   assert.equal(providerSiteOf({ provider: 'xkiro' }, undefined), '');
 });
 
+test('providerSiteOf: дефисы и пробелы не важны (Tooken-club = tookenclub)', () => {
+  const providers = [{ id: 'tookenclub', name: 'Tooken Club', site: 'https://tooken.club' }];
+  const row = { provider: 'openai-compatible-chat-4da227b3', providerDisplay: 'Tooken-club' };
+  assert.equal(providerSiteOf(row, providers), 'https://tooken.club');
+  assert.equal(
+    providerSiteOf({ providerDisplay: 'tooken club' }, providers),
+    'https://tooken.club'
+  );
+  assert.equal(providerSiteOf({ provider: 'Tooken_Club' }, providers), 'https://tooken.club');
+});
+
+test('providerSiteOf: ID гейтвея из OmniRoute разрешается через алиас', () => {
+  const providers = [{ id: 'tookenclub', name: 'Tooken Club', site: 'https://tooken.club' }];
+  const aliases = {
+    'openai-compatible-chat-4da227b3-fafc-4812-9814-82c22c9ba1fa': 'tooken-club',
+  };
+  const row = {
+    provider: 'openai-compatible-chat-4da227b3-fafc-4812-9814-82c22c9ba1fa',
+    providerDisplay: null,
+  };
+  assert.equal(providerSiteOf(row, providers, aliases), 'https://tooken.club');
+  // без алиасов такой ID не сопоставить
+  assert.equal(providerSiteOf(row, providers, {}), '');
+});
+
 test('statusClass maps successful, failed and pending statuses', () => {
   assert.equal(statusClass(200, false), 'status-ok');
   assert.equal(statusClass(500, false), 'status-err');

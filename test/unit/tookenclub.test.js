@@ -412,13 +412,105 @@ test('tookenclub: usage/models через сервер, hasTookenclubKey в /api
     );
     const usage = await (await fetch(panel.base + '/api/providers/tookenclub/usage')).json();
     assert.equal(usage.wallet.balance_tokens, 9000000);
+    assert.equal(usage.wallet.balance_usd, 4.30997);
+    // Первый запрос фиксирует снимок дня: расхода ещё нет
+    assert.equal(usage.day_balance_usd, 4.30997);
+    assert.equal(usage.today_usd, 0);
+    // Токены и стоимость из журнала остаются для диагностики
     assert.equal(usage.today_tokens, 3340);
-    assert.equal(usage.day_balance_tokens, undefined);
-    assert.equal(usage.usage_today_tokens, undefined);
+    assert.equal(usage.today_balance_usd, undefined);
     assert.equal(usage.models_count, undefined);
     const models = await (await fetch(panel.base + '/api/providers/tookenclub/models')).json();
     assert.equal(models.data[0].id, 'deepseek/deepseek-v4.1-flash-1017-uncensored');
     assert.equal(mock.seen[0].auth, 'Bearer tc_live_store');
+  } finally {
+    await panel.stop();
+    await mock.close();
+  }
+});
+
+test('tookenclub: /usage добавляет дневной расход в USD из снимка баланса', async () => {
+  const routes = {
+    '/api/usage/token/': { body: USAGE_TOKEN },
+    '/api/log/token': { body: logResponse() },
+    '/balance?currency=USD': { body: { ...MONEY_BALANCE } },
+    '/models': { body: MODELS },
+  };
+  const mock = await startTookenUpstream({ routes });
+  const store = await createStore({ memory: true });
+  await store.set('tookenclubKey', 'tc_live_store');
+  const panel = await startPanel({
+    providers: [createTookenClubProvider({ url: mock.url })],
+    store,
+    env: { AIPANEL_USAGE_CACHE_MS: '0' },
+  });
+  const setBalance = balance => {
+    routes['/balance?currency=USD'].body = { object: 'balance', balance, currency: 'USD' };
+  };
+  try {
+    let usage = await (await fetch(panel.base + '/api/providers/tookenclub/usage')).json();
+    assert.equal(usage.wallet.balance_usd, 4.30997);
+    assert.equal(usage.day_balance_usd, 4.30997);
+    assert.equal(usage.today_usd, 0);
+    const saved = JSON.parse(await store.get('tookenclubDayBalance'));
+    assert.equal(saved.date, new Date().toISOString().slice(0, 10));
+    assert.equal(JSON.stringify(saved).includes('tc_live_store'), false);
+
+    setBalance(4.1);
+    usage = await (await fetch(panel.base + '/api/providers/tookenclub/usage')).json();
+    assert.equal(usage.day_balance_usd, 4.30997);
+    assert.ok(Math.abs(usage.today_usd - 0.20997) < 1e-6, String(usage.today_usd));
+
+    // Пополнение не обнуляет уже потраченное за сутки
+    setBalance(10);
+    usage = await (await fetch(panel.base + '/api/providers/tookenclub/usage')).json();
+    assert.ok(Math.abs(usage.today_usd - 0.20997) < 1e-6, String(usage.today_usd));
+
+    setBalance(9.5);
+    usage = await (await fetch(panel.base + '/api/providers/tookenclub/usage')).json();
+    assert.ok(Math.abs(usage.today_usd - 0.70997) < 1e-6, String(usage.today_usd));
+  } finally {
+    await panel.stop();
+    await mock.close();
+  }
+});
+
+test('tookenclub: без /v1/balance расход за сегодня считается по журналу', async () => {
+  const now = Math.floor(Date.now() / 1000);
+  const mock = await startTookenUpstream({
+    routes: routes({
+      '/balance?currency=USD': { code: 403, body: { error: { type: 'insufficient_permission' } } },
+      '/api/log/token': {
+        body: {
+          success: true,
+          message: '',
+          data: [
+            {
+              created_at: now,
+              type: 2,
+              quota: 250000,
+              prompt_tokens: 1000,
+              completion_tokens: 500,
+            },
+            { created_at: now - 86400, type: 2, quota: 999999 },
+          ],
+        },
+      },
+    }),
+  });
+  const store = await createStore({ memory: true });
+  await store.set('tookenclubKey', 'tc_live_store');
+  const panel = await startPanel({
+    providers: [createTookenClubProvider({ url: mock.url })],
+    store,
+    env: { AIPANEL_USAGE_CACHE_MS: '0' },
+  });
+  try {
+    const usage = await (await fetch(panel.base + '/api/providers/tookenclub/usage')).json();
+    assert.equal(usage.wallet.balance_usd, undefined);
+    assert.equal(usage.day_balance_usd, undefined);
+    assert.equal(usage.today_usd, 0.5);
+    assert.equal(usage.today_tokens, 1500);
   } finally {
     await panel.stop();
     await mock.close();

@@ -4,6 +4,8 @@ import { configResponse, mockCombos, waitForBoot } from './mock-api.js';
 const TOOKEN_BALANCE = {
   plan: 'токены',
   wallet: { balance_usd: 4.30997, balance_tokens: 7658716 },
+  day_balance_usd: 4.30997,
+  today_usd: 1.25,
   today_tokens: 12340,
   windows: [],
 };
@@ -11,6 +13,7 @@ const TOOKEN_BALANCE = {
 const TOKEN_ONLY_BALANCE = {
   plan: 'токены',
   wallet: { balance_tokens: 7658716 },
+  today_usd: 1.25,
   today_tokens: 12340,
   windows: [],
 };
@@ -69,7 +72,7 @@ test.describe('Главная: карточка Tooken Club', () => {
     );
     await expect(page.locator('#tookenclub-balance')).toHaveText('$4.31');
     await expect(page.locator('#tookenclub-today-stat')).toBeVisible();
-    await expect(page.locator('#tookenclub-today')).toHaveText('12,34 тыс.');
+    await expect(page.locator('#tookenclub-today')).toHaveText('$1.25 · 12,34 тыс.');
     await expect(page.locator('#tookenclub-error')).toBeHidden();
   });
 
@@ -80,7 +83,7 @@ test.describe('Главная: карточка Tooken Club', () => {
 
     await expect(page.locator('#tookenclub-card')).toBeVisible();
     await expect(page.locator('#tookenclub-balance')).toHaveText('7,66 млн');
-    await expect(page.locator('#tookenclub-today')).toHaveText('12,34 тыс.');
+    await expect(page.locator('#tookenclub-today')).toHaveText('$1.25 · 12,34 тыс.');
   });
 
   test('показывает «∞» для безлимитного ключа без баланса', async ({ page }) => {
@@ -103,7 +106,9 @@ test.describe('Главная: карточка Tooken Club', () => {
   test('скрывает нулевой и неизвестный расход за сегодня', async ({ page }) => {
     for (const today of [0, null]) {
       await page.unroute('**/api/providers/tookenclub/usage');
-      await mockDashboard(page, { usage: { ...TOOKEN_BALANCE, today_tokens: today } });
+      await mockDashboard(page, {
+        usage: { ...TOOKEN_BALANCE, today_tokens: today, today_usd: today },
+      });
       await page.goto('/');
       await waitForBoot(page);
 

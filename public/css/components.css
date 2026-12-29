@@ -140,6 +140,21 @@ tr:hover .copy-model-btn,
 /* --------------------------------------------------------------------------
    Badges
    -------------------------------------------------------------------------- */
+
+/* Имя провайдера как ссылка на его сайт: как обычный текст,
+   подчёркивание появляется при наведении/фокусе */
+.provider-site-link,
+.provider-site-link:visited {
+  color: inherit;
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.provider-site-link:hover,
+.provider-site-link:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
 .badge {
   display: inline-flex;
   align-items: center;

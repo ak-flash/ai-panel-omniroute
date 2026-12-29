@@ -21,6 +21,7 @@ import {
   pluralRequests,
   providerSiteOf,
 } from './combo-recent-format.js';
+import { loadAliases } from './aliases.js';
 
 /**
  * @typedef {object} ComboRecentEls
@@ -85,7 +86,7 @@ export function renderComboRecentTable(rows, els, providers = []) {
     const tdProvider = document.createElement('td');
     tdProvider.dataset.label = 'Провайдер';
     const providerName = row.providerDisplay || row.provider || '';
-    const providerSite = providerSiteOf(row, providers);
+    const providerSite = providerSiteOf(row, providers, loadAliases());
     if (providerName && providerSite) {
       const link = document.createElement('a');
       link.className = 'provider-site-link';

@@ -35,6 +35,8 @@ const DEFAULT_NAME = descriptor.name;
 const DEFAULT_URL = 'https://tooken.club/v1';
 const REQUEST_TIMEOUT_MS = 20000;
 const LOG_TYPE_CONSUME = 2;
+// new-api: 500 000 единиц quota = $1 (500 × $0.002)
+const QUOTA_PER_USD = 500000;
 
 const UNAUTHORIZED = {
   error: 'unauthorized',
@@ -190,6 +192,28 @@ function parseTodayTokenUsage(data, today = utcDay(new Date())) {
   return total;
 }
 
+/**
+ * Стоимость расхода за сегодня в USD по журналу /api/log/token.
+ * new-api хранит quota в условных единицах: 500 000 единиц = $1,
+ * поэтому стоимость записи = quota / 500 000. Записи без quota
+ * пропускаются. Возвращает число или null, если журнала нет.
+ */
+function parseTodayCost(data, today = utcDay(new Date())) {
+  const rows = logRows(data);
+  if (!rows) return null;
+
+  let total = 0;
+  for (const row of rows) {
+    if (!row || typeof row !== 'object') continue;
+    if (row.type != null && Number(row.type) !== LOG_TYPE_CONSUME) continue;
+    const day = utcDay(row.created_at ?? row.createdAt ?? row.timestamp ?? row.time);
+    if (day !== today) continue;
+    const quota = toNumber(row.quota);
+    if (quota != null) total += Math.max(0, quota) / QUOTA_PER_USD;
+  }
+  return total;
+}
+
 function createTookenClubProvider(config = {}) {
   const name = config.name || DEFAULT_NAME;
   const apiKey = config.apiKey || '';
@@ -242,6 +266,7 @@ function createTookenClubProvider(config = {}) {
 
     // Журнал может быть недоступен отдельно: баланс всё равно показываем.
     const todayTokens = logResult.status === 200 ? parseTodayTokenUsage(logResult.data) : null;
+    const todayUsd = logResult.status === 200 ? parseTodayCost(logResult.data) : null;
     const wallet = unlimited
       ? { balance_tokens: balance, unlimited: true }
       : { balance_tokens: balance };
@@ -252,6 +277,7 @@ function createTookenClubProvider(config = {}) {
         plan: 'токены',
         wallet,
         today_tokens: todayTokens,
+        today_balance_usd: todayUsd,
         windows: [],
       },
     };

@@ -558,13 +558,22 @@ function renderTookenClubCard(data) {
           : '—';
   }
 
+  // «За сегодня»: расход в USD (снимок баланса на начало суток) и
+  // токены по журналу запросов. Показываем то, что пришло.
+  const rawTodayUsd = Number(data.today_usd);
+  const hasTodayUsd = data.today_usd != null && Number.isFinite(rawTodayUsd) && rawTodayUsd > 0;
   const rawToday = Number(data.today_tokens);
-  const hasToday = data.today_tokens != null && Number.isFinite(rawToday) && rawToday > 0;
+  const hasTodayTokens = data.today_tokens != null && Number.isFinite(rawToday) && rawToday > 0;
   const $todayStat = $id('tookenclub-today-stat');
-  if ($todayStat) $todayStat.hidden = !hasToday;
-  if (hasToday) {
+  if ($todayStat) $todayStat.hidden = !(hasTodayUsd || hasTodayTokens);
+  if (hasTodayUsd || hasTodayTokens) {
     const $today = $id('tookenclub-today');
-    if ($today) $today.textContent = formatTookenTokens(rawToday);
+    if ($today) {
+      const parts = [];
+      if (hasTodayUsd) parts.push(fmtUsd(rawTodayUsd));
+      if (hasTodayTokens) parts.push(formatTookenTokens(rawToday));
+      $today.textContent = parts.join(' · ');
+    }
   }
 }
 
