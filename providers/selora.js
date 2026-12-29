@@ -131,11 +131,13 @@ function createSeloraProvider(config = {}) {
   };
 
   /**
-   * Окно расхода Selora → формат панели. Секунды до сброса берутся
-   * из ближайшего восстановления quota в creditPeriods[].recovery
-   * (как в кабинете Selora), затем из resetsAt и только потом из
-   * resetsInMs: у Selora это разные моменты — recovery наступает
-   * раньше полного сброса окна (resetsAt/full_at). Длина окна —
+   * Окно расхода Selora → формат панели. Для короткой сессии секунды
+   * до сброса берутся из ближайшего восстановления quota
+   * creditPeriods[].recovery (как в кабинете Selora), затем из resetsAt
+   * и только потом из resetsInMs. Для недели recovery не подходит:
+   * API нередко отдаёт там общий ближайший момент (например, снятие
+   * hold по 5-часовому лимиту), поэтому неделя всегда считает сброс
+   * от своего resetsAt (полного восстановления окна). Длина окна —
    * из windowHours, если он есть (реально: 5 ч и 168 ч).
    */
   function normalizeWindow(raw, kind, windowSec, period) {
@@ -145,7 +147,8 @@ function createSeloraProvider(config = {}) {
       pick(raw, ['tokensUsed', 'tokens_used', 'totalTokens', 'total_tokens'])
     );
     let resetsInSec = 0;
-    const recoveryRaw = pick(period || {}, ['recovery', 'retry']);
+    // recovery относится к короткому окну; для недели — только resetsAt
+    const recoveryRaw = kind === 'short' ? pick(period || {}, ['recovery', 'retry']) : null;
     const at = parseTimeMs(recoveryRaw ?? pick(raw, ['resetsAt', 'resets_at']));
     if (Number.isFinite(at)) {
       resetsInSec = Math.max(0, Math.floor((at - Date.now()) / 1000));
@@ -248,8 +251,9 @@ function createSeloraProvider(config = {}) {
       weekRaw = uw.week || balBody.weekly_window || null;
     }
 
-    // Период creditPeriods для окна ищем по длине окна в часах — он даёт
-    // ближайшее восстановление (recovery), а не полный сброс (full_at/resetsAt)
+    // Период creditPeriods для короткой сессии ищем по длине окна в часах:
+    // он даёт ближайшее восстановление (recovery). Неделя использует свой
+    // resetsAt — recovery у API бывает общим для всех периодов.
     const periodFor = raw => {
       const hours = toNum(pick(raw, ['windowHours', 'window_hours']));
       if (!(hours > 0)) return null;
@@ -261,7 +265,7 @@ function createSeloraProvider(config = {}) {
       windows.push(normalizeWindow(sessionRaw, 'short', SHORT_WINDOW_SEC, periodFor(sessionRaw)));
     }
     if (weekRaw) {
-      windows.push(normalizeWindow(weekRaw, 'long', LONG_WINDOW_SEC, periodFor(weekRaw)));
+      windows.push(normalizeWindow(weekRaw, 'long', LONG_WINDOW_SEC));
     }
 
     return {

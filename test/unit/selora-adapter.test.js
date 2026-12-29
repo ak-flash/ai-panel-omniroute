@@ -260,7 +260,8 @@ test('реальная форма ответа Selora: баланс в USD, кр
       '/v1/me/windows': {
         body: {
           // rolling-budget периоды: recovery (ближайшее восстановление) идёт
-          // раньше полного сброса окна (full_at = resetsAt)
+          // раньше полного сброса окна (full_at = resetsAt); API может
+          // отдавать одинаковый recovery для всех периодов (снятие hold)
           creditPeriods: [
             {
               id: 'lunar',
@@ -271,13 +272,13 @@ test('реальная форма ответа Selora: баланс в USD, кр
             {
               id: 'lunar',
               hours: 168,
-              recovery: new Date(Date.now() + 3 * 24 * 3600 * 1000).toISOString(),
+              recovery: new Date(Date.now() + (2 * 3600 + 22 * 60) * 1000).toISOString(),
               full_at: new Date(Date.now() + 6 * 24 * 3600 * 1000).toISOString(),
             },
             {
               id: 'lunar',
               hours: 720,
-              recovery: new Date(Date.now() + 20 * 24 * 3600 * 1000).toISOString(),
+              recovery: new Date(Date.now() + (2 * 3600 + 22 * 60) * 1000).toISOString(),
               full_at: new Date(Date.now() + 25 * 24 * 3600 * 1000).toISOString(),
             },
           ],
@@ -340,7 +341,9 @@ test('реальная форма ответа Selora: баланс в USD, кр
     assert.equal(long.currency, 'USD');
     assert.equal(long.cap_usd, 9.24);
     assert.equal(long.window_sec, 168 * 3600);
-    const expectedLongReset = 3 * 24 * 3600;
+    // Неделя не должна брать общий recovery от 5-часового лимита —
+    // только свой полный сброс resetsAt/full_at (6 дней)
+    const expectedLongReset = 6 * 24 * 3600;
     assert.ok(
       long.resets_in_sec >= expectedLongReset - 10 && long.resets_in_sec <= expectedLongReset,
       'resets_in_sec: ' + long.resets_in_sec
