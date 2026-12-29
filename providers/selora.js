@@ -123,26 +123,30 @@ function createSeloraProvider(config = {}) {
     'available',
   ];
 
+  // Время из ISO-строки или числа (секунды/миллисекунды Unix) → мс
+  const parseTimeMs = raw => {
+    if (raw == null || raw === '') return NaN;
+    if (typeof raw === 'number') return raw < 1e11 ? raw * 1000 : raw;
+    return Date.parse(String(raw));
+  };
+
   /**
    * Окно расхода Selora → формат панели. Секунды до сброса берутся
-   * из resetsAt (ISO-строка, как в кабинете Selora), а resetsInMs —
-   * только фолбэк: API отдаёт его с расхождением. Длина окна —
+   * из ближайшего восстановления quota в creditPeriods[].recovery
+   * (как в кабинете Selora), затем из resetsAt и только потом из
+   * resetsInMs: у Selora это разные моменты — recovery наступает
+   * раньше полного сброса окна (resetsAt/full_at). Длина окна —
    * из windowHours, если он есть (реально: 5 ч и 168 ч).
    */
-  function normalizeWindow(raw, kind, windowSec) {
+  function normalizeWindow(raw, kind, windowSec, period) {
     const spent = pick(raw, ['usedCredits', 'used_credits', 'usedUsd', 'used_usd']);
     const cap = pick(raw, ['limitCredits', 'limit_credits', 'limitUsd', 'limit_usd']);
     const tokens = amountOf(
       pick(raw, ['tokensUsed', 'tokens_used', 'totalTokens', 'total_tokens'])
     );
     let resetsInSec = 0;
-    const atRaw = pick(raw, ['resetsAt', 'resets_at']);
-    const at =
-      typeof atRaw === 'number'
-        ? atRaw < 1e11
-          ? atRaw * 1000
-          : atRaw
-        : Date.parse(String(atRaw || ''));
+    const recoveryRaw = pick(period || {}, ['recovery', 'retry']);
+    const at = parseTimeMs(recoveryRaw ?? pick(raw, ['resetsAt', 'resets_at']));
     if (Number.isFinite(at)) {
       resetsInSec = Math.max(0, Math.floor((at - Date.now()) / 1000));
     } else {
@@ -226,21 +230,39 @@ function createSeloraProvider(config = {}) {
     // weekly_window нет, поэтому только неделя) или из профиля
     let sessionRaw;
     let weekRaw;
+    let creditPeriods = [];
     if (winRes.status === 200) {
       const w = winRes.data && typeof winRes.data === 'object' ? winRes.data : {};
       // Окна могут лежать на верхнем уровне или внутри data
       const ww = w.data && typeof w.data === 'object' ? w.data : w;
       sessionRaw = ww.session || null;
       weekRaw = ww.week || null;
+      creditPeriods = Array.isArray(ww.creditPeriods)
+        ? ww.creditPeriods
+        : Array.isArray(w.creditPeriods)
+          ? w.creditPeriods
+          : [];
     } else {
       const uw = user.windows && typeof user.windows === 'object' ? user.windows : {};
       sessionRaw = uw.session || null;
       weekRaw = uw.week || balBody.weekly_window || null;
     }
 
+    // Период creditPeriods для окна ищем по длине окна в часах — он даёт
+    // ближайшее восстановление (recovery), а не полный сброс (full_at/resetsAt)
+    const periodFor = raw => {
+      const hours = toNum(pick(raw, ['windowHours', 'window_hours']));
+      if (!(hours > 0)) return null;
+      return creditPeriods.find(p => p && toNum(p.hours) === hours) || null;
+    };
+
     const windows = [];
-    if (sessionRaw) windows.push(normalizeWindow(sessionRaw, 'short', SHORT_WINDOW_SEC));
-    if (weekRaw) windows.push(normalizeWindow(weekRaw, 'long', LONG_WINDOW_SEC));
+    if (sessionRaw) {
+      windows.push(normalizeWindow(sessionRaw, 'short', SHORT_WINDOW_SEC, periodFor(sessionRaw)));
+    }
+    if (weekRaw) {
+      windows.push(normalizeWindow(weekRaw, 'long', LONG_WINDOW_SEC, periodFor(weekRaw)));
+    }
 
     return {
       status: 200,

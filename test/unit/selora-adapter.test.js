@@ -259,12 +259,33 @@ test('реальная форма ответа Selora: баланс в USD, кр
       },
       '/v1/me/windows': {
         body: {
+          // rolling-budget периоды: recovery (ближайшее восстановление) идёт
+          // раньше полного сброса окна (full_at = resetsAt)
+          creditPeriods: [
+            {
+              id: 'lunar',
+              hours: 5,
+              recovery: new Date(Date.now() + (2 * 3600 + 22 * 60) * 1000).toISOString(),
+              full_at: new Date(Date.now() + (4 * 3600 + 58 * 60) * 1000).toISOString(),
+            },
+            {
+              id: 'lunar',
+              hours: 168,
+              recovery: new Date(Date.now() + 3 * 24 * 3600 * 1000).toISOString(),
+              full_at: new Date(Date.now() + 6 * 24 * 3600 * 1000).toISOString(),
+            },
+            {
+              id: 'lunar',
+              hours: 720,
+              recovery: new Date(Date.now() + 20 * 24 * 3600 * 1000).toISOString(),
+              full_at: new Date(Date.now() + 25 * 24 * 3600 * 1000).toISOString(),
+            },
+          ],
           session: {
             usedUsd: '0.47914318',
             limitUsd: '1.6500000000000000',
-            // resetsAt — как в кабинете Selora; resetsInMs расходится с ним
-            resetsAt: new Date(Date.now() + (2 * 3600 + 22 * 60) * 1000).toISOString(),
-            resetsInMs: 17999284,
+            resetsAt: new Date(Date.now() + (4 * 3600 + 58 * 60) * 1000).toISOString(),
+            resetsInMs: 17880000,
             windowHours: 5,
             enforced: true,
             exhausted: false,
@@ -273,7 +294,8 @@ test('реальная форма ответа Selora: баланс в USD, кр
           week: {
             usedUsd: '0.47914318',
             limitUsd: '9.2400000000000000',
-            resetsInMs: 604799284,
+            resetsAt: new Date(Date.now() + 6 * 24 * 3600 * 1000).toISOString(),
+            resetsInMs: 518400000,
             windowHours: 168,
             enforced: true,
             exhausted: false,
@@ -308,7 +330,8 @@ test('реальная форма ответа Selora: баланс в USD, кр
     assert.equal(short.spent_usd, 0.47914318);
     assert.equal(short.cap_usd, 1.65);
     assert.equal(short.window_sec, 5 * 3600);
-    // Сброс берётся из resetsAt (2 ч 22 мин), а не из расходящегося resetsInMs
+    // Сброс берётся из creditPeriods[].recovery (2 ч 22 мин), а не из
+    // resetsAt/full_at (~4 ч 58 мин) и не из resetsInMs
     const expectedShortReset = 2 * 3600 + 22 * 60;
     assert.ok(
       short.resets_in_sec >= expectedShortReset - 10 && short.resets_in_sec <= expectedShortReset,
@@ -317,8 +340,11 @@ test('реальная форма ответа Selora: баланс в USD, кр
     assert.equal(long.currency, 'USD');
     assert.equal(long.cap_usd, 9.24);
     assert.equal(long.window_sec, 168 * 3600);
-    // У недели только resetsInMs — фолбэк работает
-    assert.equal(long.resets_in_sec, 604799);
+    const expectedLongReset = 3 * 24 * 3600;
+    assert.ok(
+      long.resets_in_sec >= expectedLongReset - 10 && long.resets_in_sec <= expectedLongReset,
+      'resets_in_sec: ' + long.resets_in_sec
+    );
   } finally {
     await mock.close();
   }
