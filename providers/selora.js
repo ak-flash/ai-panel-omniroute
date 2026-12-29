@@ -125,7 +125,8 @@ function createSeloraProvider(config = {}) {
 
   /**
    * Окно расхода Selora → формат панели. Секунды до сброса берутся
-   * из resetsInMs (число) или resetsAt (ISO-строка), длина окна —
+   * из resetsAt (ISO-строка, как в кабинете Selora), а resetsInMs —
+   * только фолбэк: API отдаёт его с расхождением. Длина окна —
    * из windowHours, если он есть (реально: 5 ч и 168 ч).
    */
   function normalizeWindow(raw, kind, windowSec) {
@@ -135,12 +136,18 @@ function createSeloraProvider(config = {}) {
       pick(raw, ['tokensUsed', 'tokens_used', 'totalTokens', 'total_tokens'])
     );
     let resetsInSec = 0;
-    const ms = pick(raw, ['resetsInMs', 'resets_in_ms']);
-    if (ms != null) {
-      resetsInSec = Math.max(0, Math.floor(toNum(ms) / 1000));
+    const atRaw = pick(raw, ['resetsAt', 'resets_at']);
+    const at =
+      typeof atRaw === 'number'
+        ? atRaw < 1e11
+          ? atRaw * 1000
+          : atRaw
+        : Date.parse(String(atRaw || ''));
+    if (Number.isFinite(at)) {
+      resetsInSec = Math.max(0, Math.floor((at - Date.now()) / 1000));
     } else {
-      const at = Date.parse(String(pick(raw, ['resetsAt', 'resets_at']) || ''));
-      if (Number.isFinite(at)) resetsInSec = Math.max(0, Math.floor((at - Date.now()) / 1000));
+      const ms = pick(raw, ['resetsInMs', 'resets_in_ms']);
+      if (ms != null) resetsInSec = Math.max(0, Math.floor(toNum(ms) / 1000));
     }
     const hours = toNum(pick(raw, ['windowHours', 'window_hours']));
     const spentNum = amountOf(spent);

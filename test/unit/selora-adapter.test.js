@@ -262,6 +262,8 @@ test('реальная форма ответа Selora: баланс в USD, кр
           session: {
             usedUsd: '0.47914318',
             limitUsd: '1.6500000000000000',
+            // resetsAt — как в кабинете Selora; resetsInMs расходится с ним
+            resetsAt: new Date(Date.now() + (2 * 3600 + 22 * 60) * 1000).toISOString(),
             resetsInMs: 17999284,
             windowHours: 5,
             enforced: true,
@@ -306,10 +308,17 @@ test('реальная форма ответа Selora: баланс в USD, кр
     assert.equal(short.spent_usd, 0.47914318);
     assert.equal(short.cap_usd, 1.65);
     assert.equal(short.window_sec, 5 * 3600);
-    assert.equal(short.resets_in_sec, 17999);
+    // Сброс берётся из resetsAt (2 ч 22 мин), а не из расходящегося resetsInMs
+    const expectedShortReset = 2 * 3600 + 22 * 60;
+    assert.ok(
+      short.resets_in_sec >= expectedShortReset - 10 && short.resets_in_sec <= expectedShortReset,
+      'resets_in_sec: ' + short.resets_in_sec
+    );
     assert.equal(long.currency, 'USD');
     assert.equal(long.cap_usd, 9.24);
     assert.equal(long.window_sec, 168 * 3600);
+    // У недели только resetsInMs — фолбэк работает
+    assert.equal(long.resets_in_sec, 604799);
   } finally {
     await mock.close();
   }
