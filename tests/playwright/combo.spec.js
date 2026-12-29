@@ -271,6 +271,36 @@ test.describe('Страница «Combo»', () => {
     expect(calls).toBeGreaterThan(before);
   });
 
+  test('провайдер в последних combo-запросах — ссылка на его сайт', async ({ page }) => {
+    await mockOmni(page);
+    await page.route('**/omniroute/api/usage/call-logs*', route =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          data: [
+            {
+              timestamp: new Date().toISOString(),
+              comboName: 'Основной',
+              requestedModel: 'combo-a',
+              model: 'gpt-4o',
+              provider: 'openrouter',
+              status: 200,
+            },
+          ],
+        }),
+      })
+    );
+
+    await page.goto('/combo.html');
+    await waitForBoot(page);
+
+    const link = page.locator('#combo-recent-body td[data-label="Провайдер"] a');
+    await expect(link).toHaveText('openrouter');
+    await expect(link).toHaveAttribute('href', 'https://openrouter.ai');
+    await expect(link).toHaveAttribute('target', '_blank');
+  });
+
   test('кнопки-иконки «Обновить» держат иконку по центру', async ({ page }) => {
     await mockOmni(page);
     await page.goto('/combo.html');

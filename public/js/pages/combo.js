@@ -388,7 +388,7 @@ async function deleteComboModel(target) {
   const arr = comboTargetArray();
   if (arr) {
     // У выключенных моделей _raw может отсутствовать — их и так нет в arr,
-  // поэтому фильтруем только совпадающие по ссылке элементы.
+    // поэтому фильтруем только совпадающие по ссылке элементы.
     for (let i = arr.length - 1; i >= 0; i--) {
       if (arr[i] === target._raw) arr.splice(i, 1);
     }
@@ -410,10 +410,10 @@ async function deleteComboModel(target) {
   } catch (err) {
     console.error('[Combo] delete model failed:', err);
     if (version === comboLoadVersion) {
-      showToast(
-        'Не удалось удалить модель: ' + formatErrorDetail(err),
-        { type: 'error', timeout: 6000 }
-      );
+      showToast('Не удалось удалить модель: ' + formatErrorDetail(err), {
+        type: 'error',
+        timeout: 6000,
+      });
       loadComboModels();
     }
   }
@@ -634,12 +634,11 @@ async function loadComboModels() {
   $comboDetails.setAttribute('aria-busy', 'true');
   // Во время переключения сохраняем старый блок и не вставляем строку,
   // которая сдвинула бы badge и список вниз.
-  $comboStatus.textContent = switching
-    ? ''
-    : 'Загружаю combo «' + (combo.name || combo.id) + '»…';
-  const fadeOut = switching && !reducedMotion
-    ? new Promise(resolve => setTimeout(resolve, 150))
-    : Promise.resolve();
+  $comboStatus.textContent = switching ? '' : 'Загружаю combo «' + (combo.name || combo.id) + '»…';
+  const fadeOut =
+    switching && !reducedMotion
+      ? new Promise(resolve => setTimeout(resolve, 150))
+      : Promise.resolve();
   try {
     const [data] = await Promise.all([omniFetch(COMBO_PATH(combo.id)), fadeOut]);
     if (version !== comboLoadVersion || combo.id !== activeComboId) return;
@@ -746,12 +745,16 @@ function selectCombo(id) {
 
 function renderRecentRows(data) {
   const rows = recentComboRows(data, RECENT_LIMIT);
-  renderComboRecentTable(rows, {
-    recent: $comboRecent,
-    status: $comboRecentStatus,
-    meta: $comboRecentMeta,
-    body: $comboRecentBody,
-  });
+  renderComboRecentTable(
+    rows,
+    {
+      recent: $comboRecent,
+      status: $comboRecentStatus,
+      meta: $comboRecentMeta,
+      body: $comboRecentBody,
+    },
+    session.providers
+  );
   return rows;
 }
 

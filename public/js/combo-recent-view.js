@@ -19,6 +19,7 @@ import {
   extractErrorText,
   statusText,
   pluralRequests,
+  providerSiteOf,
 } from './combo-recent-format.js';
 
 /**
@@ -31,12 +32,13 @@ import {
 
 /**
  * Рисует таблицу последних combo-запросов. Пустой список показывает
- * подсказку.
+ * подсказку. Название провайдера — ссылка на его сайт, если он известен.
  *
  * @param {Array<object>} rows строки логов (уже отобранные recentComboRows)
  * @param {ComboRecentEls} els
+ * @param {Array<object>} [providers] провайдеры из /api/config (с полем site)
  */
-export function renderComboRecentTable(rows, els) {
+export function renderComboRecentTable(rows, els, providers = []) {
   const { recent, status, meta, body } = els;
   if (!recent || !body) return;
 
@@ -82,7 +84,19 @@ export function renderComboRecentTable(rows, els) {
 
     const tdProvider = document.createElement('td');
     tdProvider.dataset.label = 'Провайдер';
-    tdProvider.textContent = row.providerDisplay || row.provider || '—';
+    const providerName = row.providerDisplay || row.provider || '';
+    const providerSite = providerSiteOf(row, providers);
+    if (providerName && providerSite) {
+      const link = document.createElement('a');
+      link.className = 'provider-site-link';
+      link.href = providerSite;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.textContent = providerName;
+      tdProvider.appendChild(link);
+    } else {
+      tdProvider.textContent = providerName || '—';
+    }
 
     const tdTokens = document.createElement('td');
     tdTokens.className = 'num-col';
@@ -99,8 +113,7 @@ export function renderComboRecentTable(rows, els) {
     tdStatus.dataset.label = 'Статус';
     const badge = document.createElement('span');
     const kind = statusClass(row.status, Boolean(row.error));
-    badge.className =
-      (kind === 'status-err' ? 'combo-error-detail ' : 'badge ') + kind;
+    badge.className = (kind === 'status-err' ? 'combo-error-detail ' : 'badge ') + kind;
     badge.textContent = statusText(row);
     if (row.error) badge.title = extractErrorText(row.error);
     tdStatus.appendChild(badge);

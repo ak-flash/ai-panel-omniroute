@@ -27,6 +27,33 @@ export function statusText(row) {
   return String(row.status || '—');
 }
 
+/**
+ * Сайт провайдера строки лога ('' — если провайдер не найден или у него
+ * нет http(s)-адреса). Провайдер ищется по id или имени из /api/config.
+ */
+export function providerSiteOf(row, providers) {
+  if (!row || !Array.isArray(providers)) return '';
+  const keys = [row.provider, row.providerDisplay]
+    .map(v =>
+      String(v || '')
+        .trim()
+        .toLowerCase()
+    )
+    .filter(Boolean);
+  for (const key of keys) {
+    const p = providers.find(
+      x =>
+        String(x.id || '').toLowerCase() === key ||
+        String(x.name || '')
+          .trim()
+          .toLowerCase() === key
+    );
+    const site = p && String(p.site || '').trim();
+    if (site && /^https?:\/\//i.test(site)) return site;
+  }
+  return '';
+}
+
 export function pluralRequests(n) {
   const mod10 = n % 10;
   const mod100 = n % 100;

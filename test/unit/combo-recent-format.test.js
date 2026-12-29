@@ -7,9 +7,25 @@ let statusClass;
 let extractErrorText;
 let statusText;
 let pluralRequests;
+let providerSiteOf;
 test.before(async () => {
-  ({ statusClass, extractErrorText, statusText, pluralRequests } =
+  ({ statusClass, extractErrorText, statusText, pluralRequests, providerSiteOf } =
     await import('../../public/js/combo-recent-format.js'));
+});
+
+test('providerSiteOf: сайт по id или имени провайдера, без http(s) — пусто', () => {
+  const providers = [
+    { id: 'xkiro', name: 'xKiro', site: 'https://xkiro.com/dashboard' },
+    { id: 'omniroute', name: 'OmniRoute', site: '' },
+  ];
+  assert.equal(providerSiteOf({ provider: 'xkiro' }, providers), 'https://xkiro.com/dashboard');
+  assert.equal(
+    providerSiteOf({ providerDisplay: 'XKIRO' }, providers),
+    'https://xkiro.com/dashboard'
+  );
+  assert.equal(providerSiteOf({ provider: 'omniroute' }, providers), '');
+  assert.equal(providerSiteOf({ provider: 'unknown' }, providers), '');
+  assert.equal(providerSiteOf({ provider: 'xkiro' }, undefined), '');
 });
 
 test('statusClass maps successful, failed and pending statuses', () => {
