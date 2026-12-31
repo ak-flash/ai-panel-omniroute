@@ -353,15 +353,15 @@ test('реальная форма ответа Selora: баланс в USD, кр
   }
 });
 
-test('общий recovery для всех периодов не подменяет сброс недельного окна', async () => {
-  const sharedRecovery = new Date(Date.now() + (2 * 3600 + 22 * 60) * 1000).toISOString();
-  const weekFullReset = new Date(Date.now() + 6 * 24 * 3600 * 1000).toISOString();
+test('общий recovery для всех периодов показывается и в недельном окне', async () => {
+  const sharedRecovery = new Date(Date.now() + 29 * 60 * 1000).toISOString();
+  const weekFullReset = new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString();
   const mock = await startSeloraUpstream({
     routes: {
       '/v1/me/windows': {
         body: {
-          // API отдал одинаковый recovery всем периодам (например, снятие hold):
-          // для недели это не её сброс, нужно брать resetsAt
+          // API отдаёт одинаковый recovery всем периодам — кабинет Selora
+          // показывает его и для недельного окна (~29 минут)
           creditPeriods: [
             { id: 'lunar', hours: 5, recovery: sharedRecovery, full_at: sharedRecovery },
             { id: 'lunar', hours: 168, recovery: sharedRecovery, full_at: weekFullReset },
@@ -389,12 +389,14 @@ test('общий recovery для всех периодов не подменяе
     const { status, data } = await provider.getUsage();
     assert.equal(status, 200);
     const [short, long] = data.windows;
-    const expectedShort = 2 * 3600 + 22 * 60;
-    assert.ok(short.resets_in_sec >= expectedShort - 10 && short.resets_in_sec <= expectedShort);
-    const expectedLong = 6 * 24 * 3600;
+    const expectedReset = 29 * 60;
     assert.ok(
-      long.resets_in_sec >= expectedLong - 10 && long.resets_in_sec <= expectedLong,
-      'resets_in_sec: ' + long.resets_in_sec
+      short.resets_in_sec >= expectedReset - 10 && short.resets_in_sec <= expectedReset,
+      'short resets_in_sec: ' + short.resets_in_sec
+    );
+    assert.ok(
+      long.resets_in_sec >= expectedReset - 10 && long.resets_in_sec <= expectedReset,
+      'long resets_in_sec: ' + long.resets_in_sec
     );
   } finally {
     await mock.close();

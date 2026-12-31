@@ -133,24 +133,18 @@ function createSeloraProvider(config = {}) {
   /**
    * Окно расхода Selora → формат панели. Секунды до сброса берутся
    * из ближайшего восстановления quota creditPeriods[].recovery (как в
-   * кабинете Selora), затем из resetsAt и только потом из resetsInMs.
-   * Если API отдал общий recovery для нескольких периодов (например,
-   * снятие hold по 5-часовому лимиту), неделя его игнорирует и берёт
-   * свой resetsAt — иначе показывает чужой сброс. Длина окна — из
-   * windowHours, если он есть (реально: 5 ч и 168 ч).
+   * кабинете Selora для всех периодов, даже когда recovery общий для
+   * нескольких окон), затем из resetsAt и только потом из resetsInMs.
+   * Длина окна — из windowHours, если он есть (реально: 5 ч и 168 ч).
    */
-  function normalizeWindow(raw, kind, windowSec, period, sharedRecovery) {
+  function normalizeWindow(raw, kind, windowSec, period) {
     const spent = pick(raw, ['usedCredits', 'used_credits', 'usedUsd', 'used_usd']);
     const cap = pick(raw, ['limitCredits', 'limit_credits', 'limitUsd', 'limit_usd']);
     const tokens = amountOf(
       pick(raw, ['tokensUsed', 'tokens_used', 'totalTokens', 'total_tokens'])
     );
     let resetsInSec = 0;
-    let recoveryRaw = pick(period || {}, ['recovery', 'retry']);
-    // Общий recovery (совпал с коротким окном) неделе не подходит
-    if (kind === 'long' && sharedRecovery && parseTimeMs(recoveryRaw) === sharedRecovery) {
-      recoveryRaw = null;
-    }
+    const recoveryRaw = pick(period || {}, ['recovery', 'retry']);
     const at = parseTimeMs(recoveryRaw ?? pick(raw, ['resetsAt', 'resets_at']));
     if (Number.isFinite(at)) {
       resetsInSec = Math.max(0, Math.floor((at - Date.now()) / 1000));
@@ -254,25 +248,19 @@ function createSeloraProvider(config = {}) {
     }
 
     // Период creditPeriods для окна ищем по длине окна в часах: он даёт
-    // ближайшее восстановление (recovery). Если recovery одинаковый у
-    // короткого и недельного периодов — это общий момент (например, hold),
-    // и неделя по нему сброс не считает.
+    // ближайшее восстановление (recovery), которое и показывает кабинет
     const periodFor = raw => {
       const hours = toNum(pick(raw, ['windowHours', 'window_hours']));
       if (!(hours > 0)) return null;
       return creditPeriods.find(p => p && toNum(p.hours) === hours) || null;
     };
-    const sessionPeriod = sessionRaw ? periodFor(sessionRaw) : null;
-    const weekPeriod = weekRaw ? periodFor(weekRaw) : null;
-    const sessionRecovery = parseTimeMs(pick(sessionPeriod || {}, ['recovery', 'retry']));
-    const sharedRecovery = Number.isFinite(sessionRecovery) ? sessionRecovery : null;
 
     const windows = [];
     if (sessionRaw) {
-      windows.push(normalizeWindow(sessionRaw, 'short', SHORT_WINDOW_SEC, sessionPeriod));
+      windows.push(normalizeWindow(sessionRaw, 'short', SHORT_WINDOW_SEC, periodFor(sessionRaw)));
     }
     if (weekRaw) {
-      windows.push(normalizeWindow(weekRaw, 'long', LONG_WINDOW_SEC, weekPeriod, sharedRecovery));
+      windows.push(normalizeWindow(weekRaw, 'long', LONG_WINDOW_SEC, periodFor(weekRaw)));
     }
 
     return {
