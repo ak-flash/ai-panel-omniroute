@@ -271,7 +271,16 @@
 
   .brand {
     font-size: var(--fs-lg);
-    flex-shrink: 0;
+    flex-shrink: 1;
+    min-width: 0;
+  }
+
+  /* Длинное имя в узкой шапке уступает место кнопкам, а не растягивает её */
+  .brand-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
   }
 
   .topbar-toggle {
@@ -332,6 +341,48 @@
 
   .topbar-end #btn-theme:hover {
     background: var(--surface);
+  }
+
+  /* «Обновить» на главной — в шапке, а не в бургер-меню: только иконка,
+     размер и вид как у соседней кнопки темы */
+  .topbar-refresh-slot {
+    display: flex;
+    align-items: center;
+  }
+
+  .topbar-refresh-slot:empty {
+    display: none;
+  }
+
+  .topbar-refresh-slot #btn-refresh {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-m);
+    background: var(--surface-2);
+    color: var(--text);
+    cursor: pointer;
+    transition: background 0.15s;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .topbar-refresh-slot #btn-refresh:hover {
+    background: var(--surface);
+  }
+
+  .topbar-refresh-slot #btn-refresh .icon {
+    width: 24px;
+    height: 24px;
+  }
+
+  /* Подпись скрыта: в шапке помещается только иконка, имя — в aria-label */
+  .topbar-refresh-slot #btn-refresh .btn-label {
+    display: none;
   }
 
   .topbar-collapse {

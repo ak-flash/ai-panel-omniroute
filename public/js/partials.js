@@ -35,15 +35,18 @@ export function topbarHTML(page) {
     })
     .join('\n    ');
 
+  // Кнопка «Обновить» на главной: на десктопе стоит в полосе действий,
+  // на мобильных topbar.js переносит её в шапку (слот topbar-refresh-slot),
+  // чтобы она не пряталась в бургер-меню
   const refreshBtn =
     page === 'index'
-      ? '\n    <button id="btn-refresh" class="btn" disabled title="Обновить сейчас"><span class="icon">' +
+      ? '\n    <button id="btn-refresh" class="btn" disabled title="Обновить сейчас" aria-label="Обновить"><span class="icon" aria-hidden="true">' +
         icon('arrow-path') +
-        '</span> Обновить</button>'
+        '</span> <span class="btn-label">Обновить</span></button>'
       : '';
 
   return `<header class="topbar">
-  <a class="brand" href="index.html"><span class="logo" aria-hidden="true">${icon('sparkles')}</span> AI Панель</a>
+  <a class="brand" href="index.html"><span class="logo" aria-hidden="true">${icon('sparkles')}</span> <span class="brand-text">AI Панель</span></a>
   <div class="topbar-collapse" id="topbar-collapse">
     <nav class="topnav" aria-label="Разделы панели">
       ${nav}
@@ -53,6 +56,7 @@ export function topbarHTML(page) {
     </div>
   </div>
   <div class="topbar-end">
+    <div class="topbar-refresh-slot" id="topbar-refresh-slot"></div>
     <button id="btn-theme" class="btn" aria-label="Переключить тему" title="Переключить тему">${icon('moon')}</button>
     <button id="btn-logout" class="btn" hidden aria-label="Выйти" title="Выйти">Выйти</button>
     <button id="btn-topbar-toggle" class="topbar-toggle" aria-expanded="false" aria-controls="topbar-collapse" aria-label="Меню">${icon('bars-3')}</button>

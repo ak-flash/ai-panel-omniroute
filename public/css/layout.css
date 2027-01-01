@@ -59,6 +59,12 @@
   margin-inline-start: auto;
 }
 
+/* Слот кнопки «Обновить» в шапке: на десктопе кнопка стоит в полосе
+   действий меню, поэтому слот пуст — см. responsive.css */
+.topbar-refresh-slot {
+  display: none;
+}
+
 .dot {
   display: inline-block;
   width: 10px;
