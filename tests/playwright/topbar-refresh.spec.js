@@ -41,40 +41,25 @@ test.describe('Главная на мобильных: «Обновить» в �
   });
 
   test('во время обновления иконка крутится, после — кнопка снова доступна', async ({ page }) => {
-    // Медленный ответ провайдера: анимация должна жить, пока идёт запрос,
-    // а не обрываться вместе с первым же ответом
-    await page.unroute('**/api/providers/xkiro/usage');
-    await page.route('**/api/providers/xkiro/usage', async route => {
-      await new Promise(resolve => setTimeout(resolve, 1200));
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          plan: 'pro',
-          wallet: { balance_usd: 82.31, held_usd: 0 },
-          windows: [
-            { kind: 'short', window_sec: 18000, spent_usd: 1, cap_usd: 10, resets_in_sec: 3600 },
-          ],
-          free_tokens: null,
-        }),
-      });
-    });
-
     const refresh = page.locator('#topbar-refresh-slot > #btn-refresh');
     await expect(refresh).toBeEnabled();
+    await page.clock.install();
+    // xKiro ответит сразу, а OpenRouter — после проверки индикатора.
+    const pending = Promise.withResolvers();
+    await page.route('**/api/providers/openrouter/usage', route => pending.resolve(route));
     await refresh.click();
-    await expect(refresh).toHaveClass(/spinning/);
+    const route = await pending.promise;
+    await expect(page.locator('#status-dot')).toHaveClass(/ok/);
+    await page.clock.fastForward(1000);
     await expect(refresh).toBeDisabled();
     await expect(refresh).toHaveAttribute('aria-busy', 'true');
-    // Иконка вращается: у анимируемого элемента ненулевой transform
-    await page.waitForTimeout(300);
-    const spinningIcon = await refresh
-      .locator('span.icon')
-      .evaluate(el => getComputedStyle(el).animationName);
-    expect(spinningIcon).toBe('spin');
-    // Ответ пришёл — кнопка снова доступна и без анимации
-    await expect(refresh).not.toHaveClass(/spinning/, { timeout: 5000 });
+    await expect(refresh.locator('span.icon')).toHaveCSS('animation-name', 'spin');
+    await expect(refresh.locator('svg')).toHaveCSS('animation-name', 'none');
+
+    await route.fulfill({ json: { wallet: { balance_usd: 12.34 } } });
+    await expect(page.locator('#or-balance')).toHaveText('$12.34');
     await expect(refresh).toBeEnabled();
+    await expect(refresh.locator('span.icon')).toHaveCSS('animation-name', 'none');
     await expect(refresh).not.toHaveAttribute('aria-busy', 'true');
   });
 });

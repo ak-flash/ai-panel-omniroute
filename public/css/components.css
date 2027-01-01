@@ -124,14 +124,13 @@ tr:hover .copy-model-btn,
   display: block;
 }
 
-.btn.spinning .icon {
-  animation: spin 0.8s linear infinite;
+.btn.spinning > .icon {
+  color: var(--accent);
+  animation: spin 0.7s linear infinite;
 }
 
-/* Кнопка занята обновлением: иконка крутится — не гасим кнопку до 50 %,
-   как обычную disabled, иначе анимацию почти не видно */
 .btn.spinning:disabled {
-  opacity: 0.8;
+  opacity: 1;
 }
 
 .select {

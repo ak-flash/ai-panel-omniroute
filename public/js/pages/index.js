@@ -853,19 +853,11 @@ async function loadIndexComboFirst() {
 
 /* ---------- init & события ---------- */
 
-/* ---------- индикация обновления на кнопке «Обновить» ---------- */
-
-// Короткий ответ не должен «моргать»: иконка крутится минимум столько мс,
-// иначе нажатие выглядит как будто ничего не произошло
+// При быстром ответе иконка успевает сделать один оборот.
 const REFRESH_MIN_VISIBLE_MS = 700;
 let refreshPending = 0;
-let refreshVisibleUntil = 0;
-let refreshHideTimer = 0;
 
-/** Переключает «занятое» состояние кнопки: иконка крутится, кнопка ждёт. */
 function setRefreshBusy(busy) {
-  // Кнопка появляется вместе с topbar (partials.js) уже после eval модуля —
-  // ищем в момент использования, а не на уровне модуля
   const btn = $id('btn-refresh');
   if (!btn) return;
   btn.classList.toggle('spinning', busy);
@@ -874,33 +866,27 @@ function setRefreshBusy(busy) {
   else btn.removeAttribute('aria-busy');
 }
 
-/**
- * Держит анимацию кнопки, пока идёт хотя бы один запрос обновления:
- * раньше «spinning» снимался вместе с ответом активного провайдера, и
- * остальные карточки догружались без всякого индикатора.
- * @param {Array<Promise<unknown>|undefined>} pending — запросы обновления
- */
-function withRefreshSpinner(pending) {
+// Настройки могут вызвать повторную инициализацию до завершения загрузки.
+async function withRefreshSpinner(requests) {
   refreshPending += 1;
-  clearTimeout(refreshHideTimer);
-  refreshHideTimer = 0;
-  if (refreshPending === 1) {
-    refreshVisibleUntil = Date.now() + REFRESH_MIN_VISIBLE_MS;
-    setRefreshBusy(true);
-  }
-  return Promise.allSettled(pending).finally(() => {
-    refreshPending -= 1;
-    if (refreshPending > 0) return;
-    const left = refreshVisibleUntil - Date.now();
-    if (left <= 0) {
-      setRefreshBusy(false);
-      return;
-    }
-    refreshHideTimer = setTimeout(() => {
-      refreshHideTimer = 0;
-      setRefreshBusy(false);
-    }, left);
-  });
+  setRefreshBusy(true);
+  const minVisible = new Promise(resolve => setTimeout(resolve, REFRESH_MIN_VISIBLE_MS));
+  await Promise.allSettled([...requests, minVisible]);
+  refreshPending -= 1;
+  if (refreshPending === 0) setRefreshBusy(false);
+}
+
+function loadProviderCards() {
+  return [
+    loadAntigravityQuota(),
+    loadAgentRouterCard(),
+    loadOpenRouterCard(),
+    loadDeepSeekCard(),
+    loadTookenClubCard(),
+    loadSeloraCard(),
+    loadExperientialCard(),
+    loadTokenHarborCard(),
+  ];
 }
 
 export async function init() {
@@ -916,14 +902,7 @@ export async function init() {
     $cards.hidden = true;
     $setup.hidden = false;
     setStatus('idle', 'Нужен ключ');
-    loadAntigravityQuota();
-    loadAgentRouterCard();
-    loadOpenRouterCard();
-    loadDeepSeekCard();
-    loadTookenClubCard();
-    loadSeloraCard();
-    loadExperientialCard();
-    loadTokenHarborCard();
+    loadProviderCards();
     loadIndexComboFirst();
     return;
   }
@@ -939,36 +918,13 @@ export async function init() {
   const usage = Promise.resolve()
     .then(loadUsage)
     .finally(() => $cards.classList.remove('is-loading'));
-  // Кнопка «Обновить» крутится, пока не придут все блоки главной
-  void withRefreshSpinner([
-    usage,
-    loadAntigravityQuota(),
-    loadAgentRouterCard(),
-    loadOpenRouterCard(),
-    loadDeepSeekCard(),
-    loadTookenClubCard(),
-    loadSeloraCard(),
-    loadExperientialCard(),
-    loadTokenHarborCard(),
-    loadIndexComboFirst(),
-  ]);
+  void withRefreshSpinner([usage, ...loadProviderCards(), loadIndexComboFirst()]);
 }
 
 // Обновление всех блоков главной
 function refreshAll() {
-  const pending = [
-    loadUsage(),
-    loadAntigravityQuota(),
-    loadAgentRouterCard(),
-    loadOpenRouterCard(),
-    loadDeepSeekCard(),
-    loadTookenClubCard(),
-    loadSeloraCard(),
-    loadExperientialCard(),
-    loadTokenHarborCard(),
-  ];
+  void withRefreshSpinner([loadUsage(), ...loadProviderCards()]);
   renderAgentRouterRelease();
-  return withRefreshSpinner(pending);
 }
 
 // Кнопка «Обновить» создаётся при инъекции topbar (на eval модуля
@@ -982,19 +938,12 @@ document.addEventListener('click', e => {
 // давали до семи запросов к провайдерам подряд (P3-3)
 const FOCUS_REFRESH_MIN_MS = 60000;
 let lastFocusRefresh = 0;
-let refreshInFlight = false;
 
 function refreshOnFocus() {
-  if (refreshInFlight) return;
+  if (refreshPending) return;
   const now = Date.now();
   if (now - lastFocusRefresh < FOCUS_REFRESH_MIN_MS) return;
   lastFocusRefresh = now;
-  refreshInFlight = true;
-  // refreshAll не возвращает промис — ждём паузу кадра, чтобы новые
-  // вызовы не наложились на текущий веер запросов
-  setTimeout(() => {
-    refreshInFlight = false;
-  }, 0);
   refreshAll();
 }
 

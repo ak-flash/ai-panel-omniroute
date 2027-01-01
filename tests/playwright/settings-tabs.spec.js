@@ -34,7 +34,6 @@ const EMPTY_CONFIG = {
 
 // Ключи хранилища по разделам: ни один батч не должен их смешивать
 const SECTIONS = [
-  ['xkiroKey', 'agentrouterKey', 'agentrouterUserId', 'agentrouterReleaseHoursUtc'],
   ['omniUrl', 'omniUrls', 'omniKey'],
   ['notificationThresholds'],
   ['aliases'],
@@ -80,11 +79,10 @@ test.describe('Настройки: табы и раздельное сохран
 
     await expect(page.locator('#dlg-tab-provider')).toHaveAttribute('aria-selected', 'true');
     await expect(page.locator('#dlg-panel-provider')).toBeVisible();
-    for (const id of ['dlg-panel-omni', 'dlg-panel-notifications', 'dlg-panel-aliases']) {
+    for (const id of ['dlg-panel-omni', 'dlg-panel-notifications']) {
       await expect(page.locator(`#${id}`)).toBeHidden();
     }
-    await expect(page.locator('#dlg-save-provider')).toBeVisible();
-    await expect(page.locator('#dlg-remove')).toBeVisible();
+    await expect(page.locator('#dlg-provider-add')).toBeVisible();
   });
 
   test('каждый раздел сохраняет только свои ключи', async ({ page }) => {
@@ -104,16 +102,6 @@ test.describe('Настройки: табы и раздельное сохран
       notificationThresholds: '{"xkiro":{"short_window_pct":75}}',
     });
 
-    // Провайдер: ключ сохраняется, алиасы/omni/пороги не улетают
-    await page.locator('#dlg-tab-provider').click();
-    await page.locator('#dlg-key').fill('sk-test-123');
-    await page.locator('#dlg-key').press('Enter');
-    await expect(page.locator('#dlg-result-provider')).toContainText('Сохранено');
-    expect(puts.find(p => 'xkiroKey' in p)).toEqual({
-      agentrouterUserId: '',
-      xkiroKey: 'sk-test-123',
-    });
-
     // OmniRoute: пустой адрес сохраняется без проверки
     await page.locator('#dlg-tab-omni').click();
     await page.locator('#dlg-save-omni').click();
@@ -121,7 +109,7 @@ test.describe('Настройки: табы и раздельное сохран
     expect(puts.find(p => 'omniUrls' in p)).toEqual({ omniUrls: '' });
 
     // Имена: добавленная строка уходит в алиасы
-    await page.locator('#dlg-tab-aliases').click();
+    await page.locator('#dlg-open-aliases').click();
     await page.locator('#dlg-alias-add').click();
     const row = page.locator('.alias-row').last();
     await row.locator('input').nth(0).fill('test-id');
@@ -138,25 +126,17 @@ test.describe('Настройки: табы и раздельное сохран
     }
   });
 
-  test('пустое поле ключа не затирает сохранённый ключ', async ({ page }) => {
+  test('пустое поле ключа OmniRoute не затирает сохранённый ключ', async ({ page }) => {
     const puts = [];
-    // Ключи установлены на сервере (в форме они не возвращаются — поля пустые)
-    await mockConfig(page, puts, { hasXkiroKey: true, hasAgentrouterKey: true, hasOmniKey: true });
+    await mockConfig(page, puts, { hasOmniKey: true });
     await page.setViewportSize({ width: 1280, height: 900 });
     await openSettings(page);
-
-    // Провайдер: сохраняем с пустым полем ключа — секрет в PUT не уходит
-    await page.locator('#dlg-save-provider').click();
-    await expect(page.locator('#dlg-result-provider')).toContainText('ключ сохранён ранее');
-    const providerPut = puts.at(-1);
-    expect('xkiroKey' in providerPut).toBe(false);
-    expect('agentrouterKey' in providerPut).toBe(false);
 
     // OmniRoute: пустое поле ключа — omniKey не уходит, статус предупреждает
     await page.locator('#dlg-tab-omni').click();
     await page.locator('#dlg-save-omni').click();
     await expect(page.locator('#dlg-result-omni')).toContainText('Ключ сохранён ранее');
-    expect('omniKey' in puts.at(-1)).toBe(false);
+    expect(puts.find(p => 'omniUrls' in p)).toEqual({ omniUrls: '' });
   });
 
   test('клавиатура: стрелки и Home/End переключают табы', async ({ page }) => {
@@ -171,23 +151,23 @@ test.describe('Настройки: табы и раздельное сохран
     await expect(page.locator('#dlg-panel-omni')).toBeVisible();
 
     await page.keyboard.press('End');
-    await expect(page.locator('#dlg-panel-aliases')).toBeVisible();
+    await expect(page.locator('#dlg-panel-notifications')).toBeVisible();
     await page.keyboard.press('Home');
     await expect(page.locator('#dlg-panel-provider')).toBeVisible();
   });
 
-  test('Antigravity: без ключа — кнопки сохранения и удаления скрыты', async ({ page }) => {
+  test('Antigravity: в редакторе провайдера доступен вход через Google', async ({ page }) => {
     await mockConfig(page, null);
     await page.setViewportSize({ width: 1280, height: 900 });
     await openSettings(page);
 
+    await page.locator('#dlg-provider-add').click();
     await page.locator('#dlg-provider').selectOption('antigravity');
-    await expect(page.locator('#dlg-save-provider')).toBeHidden();
-    await expect(page.locator('#dlg-remove')).toBeHidden();
+    await expect(page.locator('#dlg-ag-login')).toBeVisible();
+    await expect(page.locator('#dlg-provider-editor-save')).toBeHidden();
 
     await page.locator('#dlg-provider').selectOption('xkiro');
-    await expect(page.locator('#dlg-save-provider')).toBeVisible();
-    await expect(page.locator('#dlg-remove')).toBeVisible();
+    await expect(page.locator('#dlg-provider-editor-save')).toBeVisible();
   });
 
   test('последний открытый таб восстанавливается при повторном открытии', async ({ page }) => {
@@ -198,7 +178,7 @@ test.describe('Настройки: табы и раздельное сохран
     await page.locator('#dlg-tab-notifications').click();
     await expect(page.locator('#dlg-panel-notifications')).toBeVisible();
 
-    await page.locator('.dlg-close').click();
+    await page.getByRole('button', { name: 'Закрыть настройки' }).click();
     await page.locator('#btn-settings').click();
     await expect(page.locator('#dlg-panel-notifications')).toBeVisible();
     await expect(page.locator('#dlg-tab-notifications')).toHaveAttribute('aria-selected', 'true');
@@ -217,7 +197,7 @@ test.describe('Настройки: табы и раздельное сохран
     expect(fits).toBe(true);
 
     // Последний таб доступен через горизонтальный скролл таб-бара
-    await page.locator('#dlg-tab-aliases').click();
-    await expect(page.locator('#dlg-panel-aliases')).toBeVisible();
+    await page.locator('#dlg-tab-notifications').click();
+    await expect(page.locator('#dlg-panel-notifications')).toBeVisible();
   });
 });

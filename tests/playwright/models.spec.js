@@ -10,16 +10,7 @@ import { test, expect } from '@playwright/test';
 import { configResponse, XKIRO_MODELS, mockCodingRatings, waitForBoot } from './mock-api.js';
 
 /** Готовая страница моделей с мокнутым каталогом. */
-async function openModels(page, models = XKIRO_MODELS, omniResponse = null) {
-  if (omniResponse) {
-    await page.route('**/omniroute/v1/chat/completions', route =>
-      route.fulfill({
-        status: omniResponse.status ?? 200,
-        contentType: 'application/json',
-        body: JSON.stringify(omniResponse.body),
-      })
-    );
-  }
+async function openModels(page, models = XKIRO_MODELS) {
   await page.route('**/api/config', route =>
     route.fulfill({
       status: 200,
@@ -38,7 +29,7 @@ async function openModels(page, models = XKIRO_MODELS, omniResponse = null) {
 test.describe('Страница «Модели»', () => {
   test('проверка модели отправляет POST и показывает задержку', async ({ page }) => {
     const requests = [];
-    await page.route('**/omniroute/v1/chat/completions', route => {
+    await page.route('**/proxy/xkiro/v1/chat/completions', route => {
       requests.push(route.request().postDataJSON());
       return route.fulfill({
         status: 200,
@@ -48,17 +39,16 @@ test.describe('Страница «Модели»', () => {
       });
     });
     await openModels(page);
-    const row = page.locator('#models-body tr').filter({
-      has: page.getByText('GPT-4o', { exact: true }),
-    });
-    await row.getByRole('button', { name: 'Проверить модель gpt-4o' }).click();
+    const check = page.getByRole('button', { name: 'Проверить модель gpt-4o', exact: true });
+    await check.click();
     await expect.poll(() => requests.length).toBe(1);
     expect(requests[0].model).toBe('xkiro/gpt-4o');
+    const row = page.locator('#models-body tr').filter({ has: check });
     await expect(row.locator('.combo-test-ok')).toHaveText('37 мс');
   });
 
   test('ошибка проверки оставляет кнопку для повторной попытки', async ({ page }) => {
-    await page.route('**/omniroute/v1/chat/completions', route =>
+    await page.route('**/proxy/xkiro/v1/chat/completions', route =>
       route.fulfill({
         status: 500,
         contentType: 'application/json',
@@ -66,10 +56,7 @@ test.describe('Страница «Модели»', () => {
       })
     );
     await openModels(page);
-    const row = page.locator('#models-body tr').filter({
-      has: page.getByText('GPT-4o', { exact: true }),
-    });
-    const check = row.getByRole('button', { name: 'Проверить модель gpt-4o' });
+    const check = page.getByRole('button', { name: 'Проверить модель gpt-4o', exact: true });
     await check.click();
     await expect(check).toHaveClass(/combo-test-err/);
     await expect(check).toBeEnabled();

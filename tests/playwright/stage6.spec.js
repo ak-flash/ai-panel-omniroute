@@ -64,15 +64,28 @@ test.describe('Главная: AgentRouter «За сегодня»', () => {
     await mockCombos(page, []);
   });
 
+  async function expectToday(page, expected) {
+    const today = page.locator('#ar-today');
+    const stat = page.locator('#ar-today-stat');
+    await expect(today).toHaveText(expected);
+    if (expected === '—') {
+      await expect(stat).toBeHidden();
+      await expect(today).not.toHaveClass(/val-used/);
+    } else {
+      await expect(stat).toBeVisible();
+      await expect(today).toHaveClass(/val-used/);
+    }
+  }
+
   for (const [name, dayBalance, balance, expected] of [
     ['расход', 100, 82.31, '$17.69'],
-    ['нулевой расход', 82.31, 82.31, '$0.00'],
-    ['пополнение', 82.31, 100, '$0.00'],
+    ['нулевой расход', 82.31, 82.31, '—'],
+    ['пополнение', 82.31, 100, '—'],
     ['нулевой стартовый баланс', 0, -2.5, '$2.50'],
-    ['нулевые остатки', 0, 0, '$0.00'],
+    ['нулевые остатки', 0, 0, '—'],
     ['отрицательный стартовый баланс', -2, -5.25, '$3.25'],
     ['числовые строки', '100', '82.31', '$17.69'],
-    ['нулевые числовые строки', '0', '0', '$0.00'],
+    ['нулевые числовые строки', '0', '0', '—'],
   ]) {
     test(name, async ({ page }) => {
       await mockAgentRouterUsage(page, {
@@ -80,27 +93,17 @@ test.describe('Главная: AgentRouter «За сегодня»', () => {
         wallet: { balance_usd: balance },
       });
       await page.goto('/');
-      const today = page.locator('#ar-today');
       await expect(page.locator('#ar-card')).toBeVisible();
-      await expect(today).toHaveText(expected);
-      await expect(today).toHaveText(expected);
-      if (expected === '$0.00') {
-        await expect(today).toHaveText('');
-        await expect(today).toHaveClass('num');
-        await expect(today).not.toHaveClass(/val-used/);
-      } else {
-        await expect(page.locator('#ar-today-stat')).toBeVisible();
-        await expect(today).toHaveClass(/val-used/);
-      }
+      await expectToday(page, expected);
     });
   }
 
   for (const [name, todayUsd, balance, expected] of [
     ['расход при пополнении', 17.69, 120, '$17.69'],
-    ['ноль вместо разницы баланса', 0, 82.31, '$0.00'],
+    ['ноль вместо разницы баланса', 0, 82.31, '—'],
     ['null вместо разницы баланса', null, 82.31, '—'],
     ['числовая строка', '7.25', 82.31, '$7.25'],
-    ['нулевая строка', '0', 82.31, '$0.00'],
+    ['нулевая строка', '0', 82.31, '—'],
     ['отрицательное значение', -2, 82.31, '—'],
     ['не число', '12 USD', 82.31, '—'],
     ['пустая строка', '', 82.31, '—'],
@@ -116,16 +119,7 @@ test.describe('Главная: AgentRouter «За сегодня»', () => {
       });
       await page.goto('/');
       await expect(page.locator('#ar-group')).toHaveText('PRO');
-      const today = page.locator('#ar-today');
-      await expect(today).toHaveText(expected);
-      if (expected === '$0.00' || expected === '—') {
-        await expect(today).toHaveText('');
-        await expect(today).toHaveClass('num');
-        await expect(today).not.toHaveClass(/val-used/);
-      } else {
-        await expect(page.locator('#ar-today-stat')).toBeVisible();
-        await expect(today).toHaveClass(/val-used/);
-      }
+      await expectToday(page, expected);
     });
   }
 
@@ -148,8 +142,7 @@ test.describe('Главная: AgentRouter «За сегодня»', () => {
         await mockAgentRouterUsage(page, data);
         await page.goto('/');
         await expect(page.locator('#ar-group')).toHaveText('PRO');
-        await expect(page.locator('#ar-today')).toHaveText('—');
-        await expect(page.locator('#ar-today')).not.toHaveClass(/val-used/);
+        await expectToday(page, '—');
       });
     }
   }
@@ -159,9 +152,7 @@ test.describe('Главная: AgentRouter «За сегодня»', () => {
       await mockAgentRouterUsage(page, { plan: 'pro', day_balance_usd: 100, wallet });
       await page.goto('/');
       await expect(page.locator('#ar-group')).toHaveText('PRO');
-      await expect(page.locator('#ar-today')).toHaveText('—');
-      await expect(page.locator('#ar-today-stat')).toBeHidden();
-      await expect(page.locator('#ar-today')).not.toHaveClass(/val-used/);
+      await expectToday(page, '—');
     });
   }
 
@@ -172,14 +163,12 @@ test.describe('Главная: AgentRouter «За сегодня»', () => {
       wallet: { balance_usd: 82.31 },
     });
     await page.goto('/');
-    const today = page.locator('#ar-today');
-    await expect(today).toHaveText('$17.69');
-    await expect(today).toHaveClass(/val-used/);
+    await expectToday(page, '$17.69');
 
     for (const [todayUsd, expected] of [
       [null, '—'],
       [5, '$5.00'],
-      [0, '$0.00'],
+      [0, '—'],
     ]) {
       await mockAgentRouterUsage(page, {
         today_usd: todayUsd,
@@ -187,41 +176,27 @@ test.describe('Главная: AgentRouter «За сегодня»', () => {
         wallet: { balance_usd: 82.31 },
       });
       await page.locator('#btn-refresh').click();
-      await expect(today).toHaveText(expected);
-      if (expected === '$5.00') {
-        await expect(page.locator('#ar-today-stat')).toBeVisible();
-        await expect(today).toHaveClass(/val-used/);
-      } else {
-        await expect(today).not.toHaveClass(/val-used/);
-      }
+      await expectToday(page, expected);
     }
   });
 
   test('обновление сбрасывает выделение неизвестного и нулевого расхода', async ({ page }) => {
     await mockAgentRouterUsage(page, { day_balance_usd: 100, wallet: { balance_usd: 82.31 } });
     await page.goto('/');
-    const today = page.locator('#ar-today');
-    await expect(today).toHaveText('$17.69');
-    await expect(today).toHaveClass(/val-used/);
+    await expectToday(page, '$17.69');
 
     for (const [dayBalance, balance, expected] of [
       [null, 80, '—'],
-      [80, 80, '$0.00'],
+      [80, 80, '—'],
       [80, 75, '$5.00'],
-      [75, 75, '$0.00'],
+      [75, 75, '—'],
     ]) {
       await mockAgentRouterUsage(page, {
         day_balance_usd: dayBalance,
         wallet: { balance_usd: balance },
       });
       await page.locator('#btn-refresh').click();
-      await expect(today).toHaveText(expected);
-      if (expected === '$5.00') {
-        await expect(page.locator('#ar-today-stat')).toBeVisible();
-        await expect(today).toHaveClass(/val-used/);
-      } else {
-        await expect(today).not.toHaveClass(/val-used/);
-      }
+      await expectToday(page, expected);
     }
   });
 });
@@ -251,17 +226,14 @@ const COMBO = {
 
 test.describe('Страница «Combo»: клавиатура', () => {
   test('стрелки на drag-handle меняют порядок и объявляют позицию (P3-5)', async ({ page }) => {
-    const puts = [];
+    let stored = COMBO;
     await mockCombos(page, [COMBO]);
-    // Регистрируем этот route последним: PUT записывается в puts,
-    // GET отдаёт ту же combo, что и mockCombos
-    await page.route('**/omniroute/api/combos/**', route => {
-      if (route.request().method() === 'PUT') puts.push(route.request().postDataJSON());
-      return route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(COMBO),
-      });
+    // После PUT панель сверяет порядок повторным GET.
+    await page.route('**/omniroute/api/combos/coding', route => {
+      if (route.request().method() === 'PUT') {
+        stored = { ...stored, ...route.request().postDataJSON() };
+      }
+      return route.fulfill({ json: stored });
     });
     await mockProviders(page);
     await page.goto('/combo.html');
@@ -274,15 +246,9 @@ test.describe('Страница «Combo»: клавиатура', () => {
     await list.nth(1).locator('.combo-drag-handle').press('ArrowUp');
     await expect(list.nth(0)).toContainText('claude-sonnet');
     await expect(page.locator('.visually-hidden[role="status"]').last()).toContainText('позиция 1');
-    await expect.poll(() => puts.length).toBeGreaterThan(0);
+    await expect(page.getByText('Порядок сохранён', { exact: true })).toBeVisible();
 
-    // фокус остался на строке, которой двигали
-    const focused = await page.evaluate(() => {
-      const el = document.activeElement;
-      const li = el && el.closest ? el.closest('li[data-key]') : null;
-      return li ? li.textContent.includes('claude-sonnet') : false;
-    });
-    expect(focused).toBe(true);
+    await expect(list.first().locator(':focus')).toHaveCount(1);
   });
 
   test('drag-handle доступен с клавиатуры (P3-5)', async ({ page }) => {

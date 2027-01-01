@@ -307,7 +307,9 @@ test.describe('Страница «Combo»', () => {
     await waitForBoot(page);
 
     for (const id of ['combo-refresh', 'combo-recent-refresh']) {
-      const offsets = await page.locator(`#${id}`).evaluate(btn => {
+      const button = page.locator(`#${id}`);
+      await expect(button).toBeVisible();
+      const offsets = await button.evaluate(btn => {
         const icon = btn.querySelector('svg');
         const b = btn.getBoundingClientRect();
         const i = icon.getBoundingClientRect();
