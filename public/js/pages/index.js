@@ -332,13 +332,6 @@ function renderUsage(data) {
 
 async function loadUsage() {
   setStatus('loading', 'Обновляю…');
-  // Кнопка «Обновить» появляется вместе с topbar (partials.js) уже после
-  // eval модуля — ищем в момент использования, а не на уровне модуля
-  const btn = $id('btn-refresh');
-  if (btn) {
-    btn.disabled = true;
-    btn.classList.add('spinning');
-  }
   try {
     // Сетевые сбои и transient-статусы повторяем с backoff: временный
     // сбой провайдера не должен сразу показывать пользователю ошибку
@@ -354,11 +347,6 @@ async function loadUsage() {
     markFailure(err, { banner: false });
     if (lastUsageRendered) showUsageErrorText(err);
     else renderUsageFailure(err);
-  } finally {
-    if (btn) {
-      btn.disabled = false;
-      btn.classList.remove('spinning');
-    }
   }
 }
 
@@ -865,6 +853,56 @@ async function loadIndexComboFirst() {
 
 /* ---------- init & события ---------- */
 
+/* ---------- индикация обновления на кнопке «Обновить» ---------- */
+
+// Короткий ответ не должен «моргать»: иконка крутится минимум столько мс,
+// иначе нажатие выглядит как будто ничего не произошло
+const REFRESH_MIN_VISIBLE_MS = 700;
+let refreshPending = 0;
+let refreshVisibleUntil = 0;
+let refreshHideTimer = 0;
+
+/** Переключает «занятое» состояние кнопки: иконка крутится, кнопка ждёт. */
+function setRefreshBusy(busy) {
+  // Кнопка появляется вместе с topbar (partials.js) уже после eval модуля —
+  // ищем в момент использования, а не на уровне модуля
+  const btn = $id('btn-refresh');
+  if (!btn) return;
+  btn.classList.toggle('spinning', busy);
+  btn.disabled = busy;
+  if (busy) btn.setAttribute('aria-busy', 'true');
+  else btn.removeAttribute('aria-busy');
+}
+
+/**
+ * Держит анимацию кнопки, пока идёт хотя бы один запрос обновления:
+ * раньше «spinning» снимался вместе с ответом активного провайдера, и
+ * остальные карточки догружались без всякого индикатора.
+ * @param {Array<Promise<unknown>|undefined>} pending — запросы обновления
+ */
+function withRefreshSpinner(pending) {
+  refreshPending += 1;
+  clearTimeout(refreshHideTimer);
+  refreshHideTimer = 0;
+  if (refreshPending === 1) {
+    refreshVisibleUntil = Date.now() + REFRESH_MIN_VISIBLE_MS;
+    setRefreshBusy(true);
+  }
+  return Promise.allSettled(pending).finally(() => {
+    refreshPending -= 1;
+    if (refreshPending > 0) return;
+    const left = refreshVisibleUntil - Date.now();
+    if (left <= 0) {
+      setRefreshBusy(false);
+      return;
+    }
+    refreshHideTimer = setTimeout(() => {
+      refreshHideTimer = 0;
+      setRefreshBusy(false);
+    }, left);
+  });
+}
+
 export async function init() {
   renderProviderLabel();
   initProviderCardSorting();
@@ -898,32 +936,39 @@ export async function init() {
   // догружается сама (P3-1) — иначе самый медленный ответ держал весь
   // экран в is-booting на 20–30 секунд.
   $cards.classList.add('is-loading');
-  void Promise.resolve()
+  const usage = Promise.resolve()
     .then(loadUsage)
     .finally(() => $cards.classList.remove('is-loading'));
-  loadAntigravityQuota();
-  loadAgentRouterCard();
-  loadOpenRouterCard();
-  loadDeepSeekCard();
-  loadTookenClubCard();
-  loadSeloraCard();
-  loadExperientialCard();
-  loadTokenHarborCard();
-  loadIndexComboFirst();
+  // Кнопка «Обновить» крутится, пока не придут все блоки главной
+  void withRefreshSpinner([
+    usage,
+    loadAntigravityQuota(),
+    loadAgentRouterCard(),
+    loadOpenRouterCard(),
+    loadDeepSeekCard(),
+    loadTookenClubCard(),
+    loadSeloraCard(),
+    loadExperientialCard(),
+    loadTokenHarborCard(),
+    loadIndexComboFirst(),
+  ]);
 }
 
 // Обновление всех блоков главной
 function refreshAll() {
-  loadUsage();
-  loadAntigravityQuota();
-  loadAgentRouterCard();
-  loadOpenRouterCard();
-  loadDeepSeekCard();
-  loadTookenClubCard();
-  loadSeloraCard();
-  loadExperientialCard();
-  loadTokenHarborCard();
+  const pending = [
+    loadUsage(),
+    loadAntigravityQuota(),
+    loadAgentRouterCard(),
+    loadOpenRouterCard(),
+    loadDeepSeekCard(),
+    loadTookenClubCard(),
+    loadSeloraCard(),
+    loadExperientialCard(),
+    loadTokenHarborCard(),
+  ];
   renderAgentRouterRelease();
+  return withRefreshSpinner(pending);
 }
 
 // Кнопка «Обновить» создаётся при инъекции topbar (на eval модуля
