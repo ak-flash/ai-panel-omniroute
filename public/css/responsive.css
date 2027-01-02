@@ -520,6 +520,28 @@
     padding: 12px 16px;
   }
 
+  /* Selora: имя, план, подписка и баланс — в одну строку */
+  #selora-card .ar-hero {
+    flex-wrap: nowrap;
+    gap: 8px;
+    padding: 12px;
+  }
+
+  #selora-card .ar-hero .provider-name-row {
+    flex-wrap: nowrap;
+    min-width: 0;
+  }
+
+  #selora-card .selora-sub {
+    flex: 0 0 auto;
+    margin-inline-start: 0;
+  }
+
+  #selora-card .selora-hero-balance {
+    margin-inline-start: auto;
+    font-size: var(--fs-xl);
+  }
+
   .provider-balance {
     justify-items: start;
     width: 100%;
@@ -762,5 +784,38 @@
   #combo-recent td .badge {
     overflow-wrap: anywhere;
     white-space: normal;
+  }
+}
+
+/* Очень узкие экраны (до 360px): шапка Selora тоже остаётся в одну строку,
+   поэтому имя, план, подписка и баланс ужимаются компактнее. */
+@media (max-width: 360px) {
+  #selora-card .ar-hero {
+    gap: 5px;
+    padding-inline: 9px;
+  }
+
+  #selora-card .ar-hero .provider-name-row {
+    gap: 5px;
+  }
+
+  #selora-card .ar-hero .provider-name-badge {
+    padding-inline: 7px;
+    font-size: var(--fs-sm);
+  }
+
+  #selora-card .selora-sub {
+    gap: 3px;
+    padding-inline: 6px;
+    font-size: var(--fs-xs);
+  }
+
+  #selora-card .selora-sub .icon {
+    width: 12px;
+    height: 12px;
+  }
+
+  #selora-card .selora-hero-balance {
+    font-size: var(--fs-md);
   }
 }
