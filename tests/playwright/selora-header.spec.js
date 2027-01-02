@@ -67,20 +67,31 @@ test.describe('Главная: шапка Selora на мобильных', () =>
 
       const geometry = await hero.evaluate(el => {
         const rects = [...el.children].map(child => child.getBoundingClientRect());
+        const heroRect = el.getBoundingClientRect();
+        const planRect = el.querySelector('#selora-plan').getBoundingClientRect();
+        const subRect = el.querySelector('#selora-sub').getBoundingClientRect();
         return {
           scrollWidth: el.scrollWidth,
           clientWidth: el.clientWidth,
           tops: rects.map(rect => rect.top),
           rights: rects.map(rect => rect.right),
-          heroRight: el.getBoundingClientRect().right,
+          heroRight: heroRect.right,
+          padRight: heroRect.right - Math.max(...rects.map(rect => rect.right)),
+          planRight: planRect.right,
+          subLeft: subRect.left,
+          balanceFont: getComputedStyle(el.querySelector('#selora-balance')).fontSize,
         };
       });
 
       // Строка не вызывает горизонтальную прокрутку и ничего не обрезает.
       expect(geometry.scrollWidth).toBeLessThanOrEqual(geometry.clientWidth);
       expect(Math.max(...geometry.rights)).toBeLessThanOrEqual(geometry.heroRight);
+      expect(geometry.planRight).toBeLessThanOrEqual(geometry.subLeft);
       // Все элементы шапки выровнены по одной строке (без переноса).
       expect(Math.max(...geometry.tops) - Math.min(...geometry.tops)).toBeLessThan(8);
+      // Баланс — как у xKiro в шапке: 20px и правый отступ 16px.
+      expect(geometry.balanceFont).toBe('20px');
+      expect(geometry.padRight).toBe(16);
     });
   }
 });
